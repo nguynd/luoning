@@ -38,6 +38,10 @@ public class Enrollment {
     @Column(nullable = false, updatable = false)
     private Instant enrolledAt;
 
+    // Diem thang 10; null = chua thi (khac voi 0 diem)
+    private Double midtermScore;
+    private Double finalScore;
+
     public Enrollment() {
     }
 
@@ -70,5 +74,22 @@ public class Enrollment {
 
     public Instant getEnrolledAt() {
         return enrolledAt;
+    }
+
+    public Double getMidtermScore() {
+        return midtermScore;
+    }
+
+    public Double getFinalScore() {
+        return finalScore;
+    }
+
+    // Ghi diem vao dung cot theo loai de
+    public void setScore(ExamType examType, Double score) {
+        switch (examType) {
+            case MIDTERM -> midtermScore = score;
+            case FINAL -> finalScore = score;
+            default -> throw new IllegalArgumentException("Loai de khong hop le: " + examType);
+        }
     }
 }
