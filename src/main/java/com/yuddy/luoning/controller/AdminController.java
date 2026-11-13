@@ -17,8 +17,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 // API chi danh cho admin, duoc chan theo role trong SecurityConfig
 @RestController
 @RequestMapping("/api/admin")

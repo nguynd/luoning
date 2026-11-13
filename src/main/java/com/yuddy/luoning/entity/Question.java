@@ -77,8 +77,14 @@ public class Question {
     // Tra ve cac dap an theo thu tu A, B, C... va dung o o trong dau tien.
     // Import da chan o trong nam giua, nen vi tri trong list luon khop voi chu cai (0 = A, 1 = B...)
     public List<String> getOptions() {
+        return toOptionList(optionA, optionB, optionC, optionD, optionE, optionF);
+    }
+
+    // Dung chung cho Question va AttemptQuestion (ban chup cau hoi trong bai thi)
+    public static List<String> toOptionList(String... values) {
         List<String> options = new ArrayList<>();
-        for (String option : List.of(nz(optionA), nz(optionB), nz(optionC), nz(optionD), nz(optionE), nz(optionF))) {
+        for (String value : values) {
+            String option = nz(value);
             if (option.isEmpty()) {
                 break;
             }
