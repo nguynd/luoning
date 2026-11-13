@@ -18,5 +18,8 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     Optional<Question> findByIdAndCourseId(Long id, Long courseId);
 
     // ... AND exam_type IN (?, ?): dem cau theo muc do cho mot loai de
+    // Cac cau co the dua vao de: dung khoa, dung muc do, loai de (MIDTERM|FINAL) hoac BOTH
+    List<Question> findByCourseIdAndDifficultyAndExamTypeIn(Long courseId, int difficulty, List<ExamType> examTypes);
+
     long countByCourseIdAndDifficultyAndExamTypeIn(Long courseId, int difficulty, List<ExamType> examTypes);
 }
