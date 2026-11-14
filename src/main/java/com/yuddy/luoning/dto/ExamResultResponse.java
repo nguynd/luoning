@@ -9,13 +9,14 @@ import java.time.Instant;
 public record ExamResultResponse(
         Long attemptId,
         ExamType examType,
+        int attemptNumber,
         Double score,
         Integer correctCount,
         int totalQuestions,
         Instant submittedAt) {
 
     public ExamResultResponse(ExamAttempt a) {
-        this(a.getId(), a.getExamType(), a.getScore(), a.getCorrectCount(), a.getTotalQuestions(),
+        this(a.getId(), a.getExamType(), a.getAttemptNumber(), a.getScore(), a.getCorrectCount(), a.getTotalQuestions(),
                 a.getSubmittedAt());
     }
 }

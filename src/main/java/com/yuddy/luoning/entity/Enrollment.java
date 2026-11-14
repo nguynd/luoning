@@ -84,6 +84,14 @@ public class Enrollment {
         return finalScore;
     }
 
+    public Double getScore(ExamType examType) {
+        return switch (examType) {
+            case MIDTERM -> midtermScore;
+            case FINAL -> finalScore;
+            default -> throw new IllegalArgumentException("Loai de khong hop le: " + examType);
+        };
+    }
+
     // Ghi diem vao dung cot theo loai de
     public void setScore(ExamType examType, Double score) {
         switch (examType) {

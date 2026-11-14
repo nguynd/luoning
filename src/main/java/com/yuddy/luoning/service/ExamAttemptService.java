@@ -1,8 +1,10 @@
 package com.yuddy.luoning.service;
 
 import com.yuddy.luoning.dto.ExamAttemptResponse;
+import com.yuddy.luoning.dto.ExamOverviewResponse;
 import com.yuddy.luoning.dto.ExamQuestionResponse;
 import com.yuddy.luoning.dto.ExamResultResponse;
+import com.yuddy.luoning.dto.ExamReviewResponse;
 import com.yuddy.luoning.entity.AttemptQuestion;
 import com.yuddy.luoning.entity.Enrollment;
 import com.yuddy.luoning.entity.ExamAttempt;
@@ -52,7 +54,7 @@ public class ExamAttemptService {
         this.enrollmentRepository = enrollmentRepository;
     }
 
-    // Goi lai nhieu lan (F5, mat mang) van tra ve cung mot luot thi dang lam -> idempotent
+    // Luot dang lam -> tra lai luot do (F5, mat mang). Luot cu da xong -> mo luot moi (lam lai).
     @Transactional
     public ExamAttemptResponse startExam(Long courseId, ExamType examType, Long userId) {
         if (examType == ExamType.BOTH) {
@@ -65,18 +67,16 @@ public class ExamAttemptService {
 
         // Kiem tra luot cu TRUOC khi kiem tra de mo: giang vien dong de giua chung
         // thi hoc vien dang lam van vao lai duoc
-        Optional<ExamAttempt> existing = examAttemptRepository
-                .findByEnrollmentIdAndExamType(enrollment.getId(), examType);
-        if (existing.isPresent()) {
-            ExamAttempt attempt = existing.get();
-            if (attempt.isSubmitted()) {
-                throw ApiException.conflict("Ban da nop bai de nay");
+        Optional<ExamAttempt> latest = findLatest(enrollment.getId(), examType);
+        if (latest.isPresent() && !latest.get().isSubmitted()) {
+            ExamAttempt attempt = latest.get();
+            if (!attempt.isExpired()) {
+                return new ExamAttemptResponse(attempt,
+                        attemptQuestionRepository.findByAttemptIdOrderByPositionAsc(attempt.getId()));
             }
-            if (attempt.isExpired()) {
-                throw ApiException.conflict("Da het gio lam bai, hay nop bai de xem ket qua");
-            }
-            return new ExamAttemptResponse(attempt,
-                    attemptQuestionRepository.findByAttemptIdOrderByPositionAsc(attempt.getId()));
+            // Luot cu het gio ma chua nop: cham theo dap an da luu roi moi mo luot moi.
+            // Khong nem exception sau buoc nay nen diem duoc commit.
+            grade(attempt);
         }
 
         ExamConfig config = examConfigRepository.findByCourseIdAndExamType(courseId, examType)
@@ -85,8 +85,10 @@ public class ExamAttemptService {
 
         List<Question> picked = pickQuestions(courseId, examType, config);
 
+        // Hai request cung luc deu tinh ra cung so -> request sau vi pham unique -> 409
+        int nextNumber = latest.map(a -> a.getAttemptNumber() + 1).orElse(1);
         ExamAttempt attempt = examAttemptRepository.save(
-                new ExamAttempt(enrollment, examType, config.getDurationMinutes(), picked.size()));
+                new ExamAttempt(enrollment, examType, nextNumber, config.getDurationMinutes(), picked.size()));
 
         // Chup lai tung cau theo thu tu da tron; position bat dau tu 1
         List<AttemptQuestion> snapshot = new ArrayList<>();
@@ -127,12 +129,51 @@ public class ExamAttemptService {
         return new ExamResultResponse(attempt);
     }
 
-    // Tim luot thi theo (nguoi goi tu token, khoa, loai de) -> URL khong co attemptId, khong the IDOR
+    // Xem lai bai da nop: diem + tung cau (da chon gi, dung/sai, dap an dung).
+    // Chi tra ve SAU KHI nop: dang lam ma lo dap an thi bai thi vo nghia.
+    @Transactional
+    public ExamReviewResponse getResult(Long courseId, ExamType examType, Long userId) {
+        ExamAttempt attempt = findMyAttempt(courseId, examType, userId);
+        if (!attempt.isSubmitted()) {
+            if (!attempt.isExpired()) {
+                throw ApiException.conflict("Ban chua nop bai");
+            }
+            // Het gio ma khong nop (dong trinh duyet...): cham luon theo cac dap an da luu
+            grade(attempt);
+        }
+        return new ExamReviewResponse(attempt,
+                attemptQuestionRepository.findByAttemptIdOrderByPositionAsc(attempt.getId()));
+    }
+
+    // Trang thai ca 2 de cua hoc vien trong khoa; khong tao luot thi nao
+    @Transactional
+    public List<ExamOverviewResponse> getMyExams(Long courseId, Long userId) {
+        Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
+                .orElseThrow(() -> ApiException.forbidden("Ban chua dang ky khoa hoc nay"));
+
+        List<ExamOverviewResponse> result = new ArrayList<>();
+        for (ExamType type : List.of(ExamType.MIDTERM, ExamType.FINAL)) {
+            ExamConfig config = examConfigRepository.findByCourseIdAndExamType(courseId, type).orElse(null);
+            ExamAttempt attempt = findLatest(enrollment.getId(), type).orElse(null);
+            if (attempt != null && !attempt.isSubmitted() && attempt.isExpired()) {
+                grade(attempt);
+            }
+            int attemptCount = (int) examAttemptRepository.countByEnrollmentIdAndExamType(enrollment.getId(), type);
+            result.add(ExamOverviewResponse.of(type, config, attempt, attemptCount, enrollment.getScore(type)));
+        }
+        return result;
+    }
+
+    // Luot MOI NHAT cua (nguoi goi tu token, khoa, loai de) -> URL khong co attemptId, khong the IDOR
     private ExamAttempt findMyAttempt(Long courseId, ExamType examType, Long userId) {
         Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
                 .orElseThrow(() -> ApiException.forbidden("Ban chua dang ky khoa hoc nay"));
-        return examAttemptRepository.findByEnrollmentIdAndExamType(enrollment.getId(), examType)
+        return findLatest(enrollment.getId(), examType)
                 .orElseThrow(() -> ApiException.notFound("Ban chua bat dau de thi nay"));
+    }
+
+    private Optional<ExamAttempt> findLatest(Long enrollmentId, ExamType examType) {
+        return examAttemptRepository.findTopByEnrollmentIdAndExamTypeOrderByAttemptNumberDesc(enrollmentId, examType);
     }
 
     // ["c", "A"] -> "AC"; [] -> null (bo trong). Chu cai phai co trong cau; cau 1 dap an chi chon 1.
@@ -180,8 +221,12 @@ public class ExamAttemptService {
         Instant now = Instant.now();
         attempt.setSubmittedAt(now.isAfter(attempt.getDeadline()) ? attempt.getDeadline() : now);
 
-        // Ghi diem vao enrollment de giang vien xem bang diem (buoc 5.8)
-        attempt.getEnrollment().setScore(attempt.getExamType(), score);
+        // Enrollment giu DIEM CAO NHAT qua cac lan lam (bang diem buoc 5.8)
+        Enrollment enrollment = attempt.getEnrollment();
+        Double best = enrollment.getScore(attempt.getExamType());
+        if (best == null || score > best) {
+            enrollment.setScore(attempt.getExamType(), score);
+        }
     }
 
     // Moi muc do: lay het cau phu hop, tron, cat lay du so cau. Sau do tron ca de mot lan nua.

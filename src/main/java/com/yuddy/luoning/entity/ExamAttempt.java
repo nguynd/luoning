@@ -12,13 +12,16 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.Instant;
 
 // Mot luot thi cua mot hoc vien. Gan voi enrollment: chua dang ky khoa thi khong the co luot thi.
-// Unique (enrollment, examType): moi hoc vien chi thi moi de 1 lan, DB chan ca khi code co loi.
+// Duoc lam lai nhieu lan; unique (enrollment, examType, attemptNumber) chan bam "Bat dau" 2 lan cung luc.
+// Dat ten rang buoc ro rang de sau nay can xoa/sua thi biet ngay ten.
 @Entity
-@Table(name = "exam_attempts", uniqueConstraints = @UniqueConstraint(columnNames = { "enrollment_id", "exam_type" }))
+@Table(name = "exam_attempts", uniqueConstraints = @UniqueConstraint(name = "uk_exam_attempts_number",
+        columnNames = { "enrollment_id", "exam_type", "attempt_number" }))
 public class ExamAttempt {
 
     @Id
@@ -32,6 +35,11 @@ public class ExamAttempt {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ExamType examType; // MIDTERM hoac FINAL
+
+    // Lan thu may (1, 2, 3...). Cac luot thi cu trong DB chinh la lan 1.
+    @ColumnDefault("1")
+    @Column(nullable = false)
+    private int attemptNumber;
 
     @Column(nullable = false, updatable = false)
     private Instant startedAt;
@@ -54,9 +62,11 @@ public class ExamAttempt {
     public ExamAttempt() {
     }
 
-    public ExamAttempt(Enrollment enrollment, ExamType examType, int durationMinutes, int totalQuestions) {
+    public ExamAttempt(Enrollment enrollment, ExamType examType, int attemptNumber,
+            int durationMinutes, int totalQuestions) {
         this.enrollment = enrollment;
         this.examType = examType;
+        this.attemptNumber = attemptNumber;
         this.startedAt = Instant.now();
         this.deadline = startedAt.plusSeconds(durationMinutes * 60L);
         this.totalQuestions = totalQuestions;
@@ -80,6 +90,10 @@ public class ExamAttempt {
 
     public ExamType getExamType() {
         return examType;
+    }
+
+    public int getAttemptNumber() {
+        return attemptNumber;
     }
 
     public Instant getStartedAt() {
