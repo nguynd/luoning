@@ -36,3 +36,8 @@ app:
     password: ${ADMIN_PASSWORD}
   # Dia chi backend nhin tu trinh duyet, dung de tao link phat video
   public-base-url: http://localhost:8080
+  livekit:
+    # Dia chi trinh duyet ket noi toi LiveKit (ws:// khi dev, wss:// khi deploy co HTTPS)
+    url: ws://localhost:7880
+    api-key: ${LIVEKIT_API_KEY}
+    api-secret: ${LIVEKIT_API_SECRET}

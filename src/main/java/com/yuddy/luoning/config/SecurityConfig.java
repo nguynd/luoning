@@ -58,6 +58,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/courses/*/exams/*/config").hasAnyRole("INSTRUCTOR", "ADMIN")
                         // Danh sach hoc vien + diem: dat TRUOC rule GET /api/courses/** permitAll
                         .requestMatchers("/api/courses/*/students").hasAnyRole("INSTRUCTOR", "ADMIN")
+                        // Token live: hoc vien cung goi bang POST -> dat TRUOC rule POST /api/courses/** (chi giang vien)
+                        .requestMatchers("/api/courses/*/live/**").authenticated()
                         // Cac API thi con lai (hoc vien lam bai) phai dang nhap
                         .requestMatchers("/api/courses/*/exams/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/courses/*/lessons/*").authenticated()
