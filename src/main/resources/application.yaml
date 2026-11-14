@@ -39,5 +39,7 @@ app:
   livekit:
     # Dia chi trinh duyet ket noi toi LiveKit (ws:// khi dev, wss:// khi deploy co HTTPS)
     url: ws://localhost:7880
+    # Dia chi SPRING goi API quan tri LiveKit (server -> server); khi deploy co the la dia chi noi bo
+    api-url: http://localhost:7880
     api-key: ${LIVEKIT_API_KEY}
     api-secret: ${LIVEKIT_API_SECRET}

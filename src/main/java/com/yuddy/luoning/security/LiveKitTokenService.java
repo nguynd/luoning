@@ -39,6 +39,21 @@ public class LiveKitTokenService {
                 new SecretKeySpec(apiSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256")));
     }
 
+    // Token cho SPRING goi API quan tri LiveKit (khong phai de vao phong).
+    // Chi cap quyen roomCreate (du de xoa phong) va song 1 phut.
+    public String createAdminToken(String room) {
+        Instant now = Instant.now();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(apiKey)
+                .subject("luoning-backend")
+                .notBefore(now)
+                .expiresAt(now.plus(Duration.ofMinutes(1)))
+                .claim("video", Map.of("room", room, "roomCreate", true))
+                .build();
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
+        return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+    }
+
     // canPublish = true: duoc phat camera, mic, chia se man hinh (giang vien)
     // canPublish = false: chi xem va gui du lieu (hoc vien)
     public String createToken(String identity, String name, String room, boolean canPublish) {

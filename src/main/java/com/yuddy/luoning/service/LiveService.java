@@ -28,6 +28,7 @@ public class LiveService {
     private final EnrollmentRepository enrollmentRepository;
     private final LiveSessionRepository liveSessionRepository;
     private final LiveKitTokenService liveKitTokenService;
+    private final LiveKitRoomClient liveKitRoomClient;
     private final String serverUrl;
 
     public LiveService(CourseService courseService,
@@ -35,12 +36,14 @@ public class LiveService {
             EnrollmentRepository enrollmentRepository,
             LiveSessionRepository liveSessionRepository,
             LiveKitTokenService liveKitTokenService,
+            LiveKitRoomClient liveKitRoomClient,
             @Value("${app.livekit.url}") String serverUrl) {
         this.courseService = courseService;
         this.userService = userService;
         this.enrollmentRepository = enrollmentRepository;
         this.liveSessionRepository = liveSessionRepository;
         this.liveKitTokenService = liveKitTokenService;
+        this.liveKitRoomClient = liveKitRoomClient;
         this.serverUrl = serverUrl;
     }
 
@@ -120,6 +123,8 @@ public class LiveService {
         LiveSession session = findSession(courseId, sessionId);
         requireStatus(session, LiveSessionStatus.LIVE, "Buoi hoc khong o trang thai dang dien ra");
         session.end();
+        // Token LiveKit chi kiem tra luc vao phong -> phai chu dong dong phong de dua moi nguoi ra
+        liveKitRoomClient.deleteRoomAfterCommit(session.getRoomName());
         return new LiveSessionResponse(session);
     }
 
