@@ -1,0 +1,15 @@
+# LiveKit server cho lop hoc truc tuyen (WebRTC SFU)
+# Chay:  docker compose up -d      Dung:  docker compose down
+services:
+  livekit:
+    # Ghim phien ban: "latest" co the doi bat ngo giua cac lan cai
+    image: livekit/livekit-server:v1.13.11
+    container_name: luoning-livekit
+    # --dev: dung san API key "devkey" / secret "secret" (CHI dung khi phat trien)
+    # --node-ip: dia chi trinh duyet dung de gui video toi; may nay -> 127.0.0.1
+    command: --dev --bind 0.0.0.0 --node-ip 127.0.0.1
+    ports:
+      - "7880:7880"     # HTTP + WebSocket signaling (trinh duyet ket noi vao day)
+      - "7881:7881"     # WebRTC qua TCP (du phong khi UDP bi chan)
+      - "7882:7882/udp" # WebRTC qua UDP (duong chinh truyen video)
+    restart: unless-stopped

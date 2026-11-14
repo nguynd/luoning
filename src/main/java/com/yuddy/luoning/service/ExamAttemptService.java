@@ -164,6 +164,15 @@ public class ExamAttemptService {
         return result;
     }
 
+    // Cham cac luot het gio ma chua nop cua ca khoa (dung khi giang vien xem bang diem).
+    // Khong co @Transactional rieng: chay trong transaction cua noi goi.
+    public void gradeExpiredAttempts(Long courseId) {
+        for (ExamAttempt attempt : examAttemptRepository
+                .findByEnrollmentCourseIdAndSubmittedAtIsNullAndDeadlineBefore(courseId, Instant.now())) {
+            grade(attempt);
+        }
+    }
+
     // Luot MOI NHAT cua (nguoi goi tu token, khoa, loai de) -> URL khong co attemptId, khong the IDOR
     private ExamAttempt findMyAttempt(Long courseId, ExamType examType, Long userId) {
         Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
