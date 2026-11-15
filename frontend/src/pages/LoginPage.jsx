@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import client from '../api/client'
 import { useAuth } from '../context/AuthContext'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 function LoginPage() {
     const [email, setEmail] = useState('')
@@ -9,6 +9,9 @@ function LoginPage() {
     const [error, setError] = useState('')
     const [submitting, setSubmitting] = useState(false)
     const navigate = useNavigate()
+    const location = useLocation()
+    // RequireRole gui kem trang dang muon vao -> dang nhap xong quay lai dung trang do
+    const from = location.state?.from?.pathname ?? '/'
     const { login } = useAuth()
 
 
@@ -20,7 +23,7 @@ function LoginPage() {
         try {
             const response = await client.post('/auth/login', { email, password })
             login(response.data.accessToken, response.data.user)
-            navigate('/')
+            navigate(from, { replace: true })
         } catch (err) {
             setError(err.response?.data?.detail ?? 'Không kết nối được máy chủ')
         } finally {

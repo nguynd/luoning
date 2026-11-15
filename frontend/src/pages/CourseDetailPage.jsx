@@ -29,7 +29,8 @@ function CourseDetailPage() {
         setLessons(lessonsResponse.data)
       })
       .catch((err) => {
-        setError(err.response?.data?.detail ?? 'Không tải được khóa học')
+        setError(err);
+        <ErrorAlert error={error} fallback="Không tải được khóa học" />
       })
   }, [courseId])
 

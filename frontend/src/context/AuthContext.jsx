@@ -24,6 +24,14 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false))
   }, [])
 
+  // client.js phat su kien nay khi backend tra 401 (token het han, tai khoan bi khoa)
+  useEffect(() => {
+    const handleExpired = () => setUser(null)
+    window.addEventListener('auth:expired', handleExpired)
+    // Ham don dep: go listener khi component bi go khoi giao dien
+    return () => window.removeEventListener('auth:expired', handleExpired)
+  }, [])
+
   function login(accessToken, loggedInUser) {
     localStorage.setItem('accessToken', accessToken)
     setUser(loggedInUser)

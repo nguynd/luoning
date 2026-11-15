@@ -14,4 +14,19 @@ client.interceptors.request.use((config) => {
   return config
 })
 
+// Token het han hoac tai khoan bi khoa (backend tra 401 cho request CO token)
+// -> xoa token va bao cho AuthContext dang xuat, o BAT KY trang nao
+client.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const sentToken = Boolean(error.config?.headers?.Authorization)
+    if (error.response?.status === 401 && sentToken) {
+      localStorage.removeItem('accessToken')
+      window.dispatchEvent(new Event('auth:expired'))
+    }
+    // Van nem loi tiep de trang dang goi tu xu ly (hien thong bao...)
+    return Promise.reject(error)
+  },
+)
+
 export default client
