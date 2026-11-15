@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -30,6 +31,7 @@ public class LiveService {
     private final LiveKitTokenService liveKitTokenService;
     private final LiveKitRoomClient liveKitRoomClient;
     private final String serverUrl;
+    private final Duration autoEndGrace;
 
     public LiveService(CourseService courseService,
             UserService userService,
@@ -37,7 +39,8 @@ public class LiveService {
             LiveSessionRepository liveSessionRepository,
             LiveKitTokenService liveKitTokenService,
             LiveKitRoomClient liveKitRoomClient,
-            @Value("${app.livekit.url}") String serverUrl) {
+            @Value("${app.livekit.url}") String serverUrl,
+            @Value("${app.live.auto-end-grace-minutes:30}") long autoEndGraceMinutes) {
         this.courseService = courseService;
         this.userService = userService;
         this.enrollmentRepository = enrollmentRepository;
@@ -45,6 +48,7 @@ public class LiveService {
         this.liveKitTokenService = liveKitTokenService;
         this.liveKitRoomClient = liveKitRoomClient;
         this.serverUrl = serverUrl;
+        this.autoEndGrace = Duration.ofMinutes(autoEndGraceMinutes);
     }
 
     // ---------- Ca giang vien va hoc vien ----------
@@ -63,7 +67,7 @@ public class LiveService {
         Course course = courseService.findCourse(courseId);
         boolean isInstructor = checkMember(course, userId);
         LiveSession session = findSession(courseId, sessionId);
-        if (session.getStatus() != LiveSessionStatus.LIVE) {
+        if (!isLive(session)) {
             throw ApiException.conflict("Buoi hoc chua bat dau hoac da ket thuc");
         }
 
@@ -126,6 +130,40 @@ public class LiveService {
         // Token LiveKit chi kiem tra luc vao phong -> phai chu dong dong phong de dua moi nguoi ra
         liveKitRoomClient.deleteRoomAfterCommit(session.getRoomName());
         return new LiveSessionResponse(session);
+    }
+
+    // ---------- Dung chung voi ChatService ----------
+
+    // Buoi hoc + vai tro cua nguoi goi trong khoa
+    public record MemberSession(LiveSession session, boolean instructor) {
+    }
+
+    // Giang vien cua khoa hoac hoc vien da dang ky; nguoi khac -> 403; buoi khong thuoc khoa -> 404
+    public MemberSession requireMemberSession(Long courseId, Long sessionId, Long userId) {
+        boolean instructor = checkMember(courseService.findCourse(courseId), userId);
+        return new MemberSession(findSession(courseId, sessionId), instructor);
+    }
+
+    // Dang LIVE va chua qua gio (tac vu ngam co the chua kip chay, toi da 1 phut)
+    public boolean isLive(LiveSession session) {
+        return session.getStatus() == LiveSessionStatus.LIVE && !session.isOverdue(Instant.now(), autoEndGrace);
+    }
+
+    // ---------- Tac vu ngam (LiveSessionScheduler goi) ----------
+
+    // Ket thuc cac buoi LIVE qua gio + dong phong LiveKit; tra ve so buoi da ket thuc
+    @Transactional
+    public int endOverdueSessions() {
+        Instant now = Instant.now();
+        int count = 0;
+        for (LiveSession session : liveSessionRepository.findByStatus(LiveSessionStatus.LIVE)) {
+            if (session.isOverdue(now, autoEndGrace)) {
+                session.end();
+                liveKitRoomClient.deleteRoomAfterCommit(session.getRoomName());
+                count++;
+            }
+        }
+        return count;
     }
 
     // ---------- Ham phu ----------

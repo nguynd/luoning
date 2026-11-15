@@ -12,6 +12,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.util.Base64;
 import java.util.Map;
 
 // Goi API quan tri cua LiveKit (giao thuc Twirp: POST JSON toi /twirp/<service>/<method>)
@@ -38,6 +39,39 @@ public class LiveKitRoomClient {
                 deleteRoom(room);
             }
         });
+    }
+
+    // Gui du lieu toi moi nguoi trong phong SAU KHI commit (tin chat da nam chac trong DB)
+    public void sendDataAfterCommit(String room, String topic, byte[] data) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                sendData(room, topic, data);
+            }
+        });
+    }
+
+    // RELIABLE: dam bao toi noi va dung thu tu (chat khong duoc mat tin).
+    // Kieu bytes trong JSON cua protobuf phai ma hoa Base64.
+    public void sendData(String room, String topic, byte[] data) {
+        try {
+            restClient.post()
+                    .uri("/twirp/livekit.RoomService/SendData")
+                    .header("Authorization", "Bearer " + liveKitTokenService.createAdminToken(room))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of(
+                            "room", room,
+                            "data", Base64.getEncoder().encodeToString(data),
+                            "kind", "RELIABLE",
+                            "topic", topic))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound e) {
+            // Chua ai vao phong: tin van da luu, nguoi vao sau se thay qua API lich su
+            log.info("Phong LiveKit {} chua co ai, chi luu tin", room);
+        } catch (RestClientException e) {
+            log.warn("Khong gui duoc du lieu toi phong LiveKit {}: {}", room, e.getMessage());
+        }
     }
 
     // Xoa phong -> LiveKit ngat ket noi tat ca nguoi trong phong

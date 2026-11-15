@@ -16,4 +16,7 @@ public interface LiveSessionRepository extends JpaRepository<LiveSession, Long> 
 
     // Moi khoa chi duoc 1 buoi dang LIVE cung luc
     boolean existsByCourseIdAndStatus(Long courseId, LiveSessionStatus status);
+
+    // Cac buoi dang LIVE tren toan he thong (it, nen loc qua gio bang Java cho de doc)
+    List<LiveSession> findByStatus(LiveSessionStatus status);
 }

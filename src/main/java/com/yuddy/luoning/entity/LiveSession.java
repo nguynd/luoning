@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import java.time.Duration;
 import java.time.Instant;
 
 // Mot buoi hoc truc tuyen; moi buoi mot phong LiveKit rieng ("session-{id}")
@@ -56,6 +57,18 @@ public class LiveSession {
 
     public String getRoomName() {
         return "session-" + id;
+    }
+
+    // Thoi diem tu ket thuc = gio bat dau THUC TE + thoi luong + phan du (day lo gio)
+    public Instant getAutoEndAt(Duration grace) {
+        if (startedAt == null) {
+            return null; // chua bat dau
+        }
+        return startedAt.plus(Duration.ofMinutes(durationMinutes)).plus(grace);
+    }
+
+    public boolean isOverdue(Instant now, Duration grace) {
+        return status == LiveSessionStatus.LIVE && now.isAfter(getAutoEndAt(grace));
     }
 
     public void start() {

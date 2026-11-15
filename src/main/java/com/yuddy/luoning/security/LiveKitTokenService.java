@@ -39,8 +39,8 @@ public class LiveKitTokenService {
                 new SecretKeySpec(apiSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256")));
     }
 
-    // Token cho SPRING goi API quan tri LiveKit (khong phai de vao phong).
-    // Chi cap quyen roomCreate (du de xoa phong) va song 1 phut.
+    // Token cho SPRING goi API quan tri LiveKit (khong phai de vao phong), song 1 phut.
+    // roomCreate: xoa phong; roomAdmin (gioi han trong dung phong nay): gui du lieu vao phong.
     public String createAdminToken(String room) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
@@ -48,7 +48,7 @@ public class LiveKitTokenService {
                 .subject("luoning-backend")
                 .notBefore(now)
                 .expiresAt(now.plus(Duration.ofMinutes(1)))
-                .claim("video", Map.of("room", room, "roomCreate", true))
+                .claim("video", Map.of("room", room, "roomCreate", true, "roomAdmin", true))
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
@@ -62,7 +62,8 @@ public class LiveKitTokenService {
         video.put("room", room);
         video.put("roomJoin", true);
         video.put("canSubscribe", true);
-        video.put("canPublishData", true); // gui tin nhan/du lieu (dung cho chat sau nay)
+        // false: chat phai di qua Spring (kiem tra + luu DB); khong ai gui thang qua LiveKit duoc
+        video.put("canPublishData", false);
         video.put("canPublish", canPublish);
         if (canPublish) {
             video.put("canPublishSources", List.of("camera", "microphone", "screen_share", "screen_share_audio"));

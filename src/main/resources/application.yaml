@@ -43,3 +43,8 @@ app:
     api-url: http://localhost:7880
     api-key: ${LIVEKIT_API_KEY}
     api-secret: ${LIVEKIT_API_SECRET}
+  live:
+    # Buoi hoc tu ket thuc sau: gio bat dau thuc te + thoi luong + so phut du nay
+    auto-end-grace-minutes: 30
+    # Tac vu ngam kiem tra buoi hoc qua gio moi bao lau (ms)
+    auto-end-check-ms: 60000
