@@ -1,8 +1,13 @@
 package com.yuddy.luoning.service;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -11,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.yuddy.luoning.dto.CourseRequest;
 import com.yuddy.luoning.dto.CourseResponse;
+import com.yuddy.luoning.dto.CourseStats;
 import com.yuddy.luoning.dto.PageResponse;
 import com.yuddy.luoning.entity.Course;
 import com.yuddy.luoning.entity.CourseStatus;
@@ -50,17 +56,45 @@ public class CourseService {
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "id"));
 
         // Trang chu chi hien khoa dang ban
-        return new PageResponse<>(courseRepository
-                .findByStatusAndTitleContainingIgnoreCase(CourseStatus.PUBLISHED, keyword.trim(), pageable)
-                .map(CourseResponse::new));
+        Page<Course> courses = courseRepository
+                .findByStatusAndTitleContainingIgnoreCase(CourseStatus.PUBLISHED, keyword.trim(), pageable);
+
+        // Thong ke cho CA trang: tong cong 2 cau SQL, du trang co 12 hay 50 khoa
+        Map<Long, CourseStats> stats = loadStats(courses.map(Course::getId).getContent());
+        return new PageResponse<>(courses.map(course -> new CourseResponse(course, stats.get(course.getId()))));
+    }
+
+    // courseId -> thong ke. Khoa chua co bai/hoc vien nao van co mat trong map (gia tri 0).
+    private Map<Long, CourseStats> loadStats(Collection<Long> courseIds) {
+        Map<Long, CourseStats> result = new HashMap<>();
+        if (courseIds.isEmpty()) {
+            return result; // "in ()" rong: khong can hoi DB
+        }
+        for (Long id : courseIds) {
+            result.put(id, CourseStats.EMPTY);
+        }
+        for (var row : lessonRepository.statsByCourseIds(courseIds)) {
+            CourseStats old = result.get(row.getCourseId());
+            result.put(row.getCourseId(),
+                    new CourseStats(row.getLessonCount(), row.getTotalDurationSeconds(), old.studentCount()));
+        }
+        for (var row : enrollmentRepository.countByCourseIds(courseIds)) {
+            CourseStats old = result.get(row.getCourseId());
+            result.put(row.getCourseId(),
+                    new CourseStats(old.lessonCount(), old.totalDurationSeconds(), row.getStudentCount()));
+        }
+        return result;
     }
 
     // Khoa hoc cua giang vien dang dang nhap, moi nhat len dau
     @Transactional(readOnly = true)
     public List<CourseResponse> getMyCourses(Long instructorId) {
+        List<Course> courses = courseRepository.findByInstructorIdOrderByIdDesc(instructorId);
+        Map<Long, CourseStats> stats = loadStats(courses.stream().map(Course::getId).toList());
+
         List<CourseResponse> result = new ArrayList<>();
-        for (Course course : courseRepository.findByInstructorIdOrderByIdDesc(instructorId)) {
-            result.add(new CourseResponse(course));
+        for (Course course : courses) {
+            result.add(new CourseResponse(course, stats.get(course.getId())));
         }
         return result;
     }
@@ -74,13 +108,15 @@ public class CourseService {
                 request.getDescription(),
                 request.getPrice(),
                 instructor);
+        applyDetails(course, request);
 
         return new CourseResponse(courseRepository.save(course));
     }
 
     @Transactional(readOnly = true)
     public CourseResponse getCourseById(Long id, Long viewerId) {
-        return new CourseResponse(findVisibleCourse(id, viewerId));
+        Course course = findVisibleCourse(id, viewerId);
+        return new CourseResponse(course, loadStats(List.of(id)).get(id));
     }
 
     // PUBLISHED: ai cung xem duoc. DRAFT/ARCHIVED: chi giang vien cua khoa va hoc vien da dang ky.
@@ -116,6 +152,7 @@ public class CourseService {
         course.setTitle(request.getTitle());
         course.setDescription(request.getDescription());
         course.setPrice(request.getPrice());
+        applyDetails(course, request);
 
         return new CourseResponse(course);
     }
@@ -131,6 +168,33 @@ public class CourseService {
 
         course.setStatus(newStatus);
         return new CourseResponse(course);
+    }
+
+    // Cac truong gioi thieu them. Truong nao request khong gui (null) thi giu nguyen.
+    private void applyDetails(Course course, CourseRequest request) {
+        if (request.getSubtitle() != null) {
+            course.setSubtitle(request.getSubtitle().isBlank() ? null : request.getSubtitle().trim());
+        }
+        if (request.getLearningOutcomes() != null) {
+            course.setLearningOutcomes(joinLines(request.getLearningOutcomes()));
+        }
+        if (request.getRequirements() != null) {
+            course.setRequirements(joinLines(request.getRequirements()));
+        }
+        if (request.getTargetAudience() != null) {
+            course.setTargetAudience(joinLines(request.getTargetAudience()));
+        }
+    }
+
+    // ["  muc 1 ", "", "muc\n2"] -> "muc 1\nmuc 2"
+    // Bo muc rong; xuong dong BEN TRONG 1 muc doi thanh dau cach (neu khong se bi tach thanh 2 muc)
+    private static String joinLines(List<String> items) {
+        List<String> clean = items.stream()
+                .filter(Objects::nonNull)
+                .map(item -> item.replaceAll("\\s*[\\r\\n]+\\s*", " ").trim())
+                .filter(item -> !item.isEmpty())
+                .toList();
+        return clean.isEmpty() ? null : String.join("\n", clean);
     }
 
     private void checkOwner(Course course, Long userId) {

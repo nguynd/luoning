@@ -23,8 +23,22 @@ public class Course {
 
     private String title;
 
+    // 1 cau gioi thieu ngan duoi tieu de (giong Udemy)
+    @Column(length = 200)
+    private String subtitle;
+
     @Column(length = 2000)
     private String description;
+
+    // 3 danh sach luu dang TEXT, moi dong la 1 muc (xem CourseService.joinLines)
+    @Column(columnDefinition = "text")
+    private String learningOutcomes;
+
+    @Column(columnDefinition = "text")
+    private String requirements;
+
+    @Column(columnDefinition = "text")
+    private String targetAudience;
 
     private double price;
 
@@ -66,6 +80,38 @@ public class Course {
 
     public User getInstructor() {
         return instructor;
+    }
+
+    public String getSubtitle() {
+        return subtitle;
+    }
+
+    public void setSubtitle(String subtitle) {
+        this.subtitle = subtitle;
+    }
+
+    public String getLearningOutcomes() {
+        return learningOutcomes;
+    }
+
+    public void setLearningOutcomes(String learningOutcomes) {
+        this.learningOutcomes = learningOutcomes;
+    }
+
+    public String getRequirements() {
+        return requirements;
+    }
+
+    public void setRequirements(String requirements) {
+        this.requirements = requirements;
+    }
+
+    public String getTargetAudience() {
+        return targetAudience;
+    }
+
+    public void setTargetAudience(String targetAudience) {
+        this.targetAudience = targetAudience;
     }
 
     public CourseStatus getStatus() {

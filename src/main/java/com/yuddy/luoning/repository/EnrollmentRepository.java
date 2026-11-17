@@ -5,7 +5,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,6 +23,20 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     List<Enrollment> findByUserIdOrderByEnrolledAtDesc(Long userId);
 
     boolean existsByCourseId(Long courseId);
+
+    interface StudentCountView {
+        Long getCourseId();
+
+        Long getStudentCount();
+    }
+
+    @Query("""
+            select e.course.id as courseId, count(e) as studentCount
+            from Enrollment e
+            where e.course.id in :courseIds
+            group by e.course.id
+            """)
+    List<StudentCountView> countByCourseIds(@Param("courseIds") Collection<Long> courseIds);
 
     // JOIN san user de lay ten/email ma khong bi N+1
     @EntityGraph(attributePaths = "user")
