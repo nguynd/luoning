@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import client from '../api/client'
+import CourseCard from '../components/CourseCard'
 import ErrorAlert from '../components/ErrorAlert'
 import { cardClass, mutedTextClass, primaryButtonClass } from '../styles'
 import { formatDate, formatPrice } from '../utils/format'
@@ -33,21 +34,19 @@ function MyCoursesPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {enrollments?.map((enrollment) => (
-          <article className={`flex flex-col ${cardClass} p-5`} key={enrollment.id}>
-            <h2 className="mb-2 text-lg font-semibold wrap-anywhere">
-              <Link className="hover:underline" to={`/courses/${enrollment.courseId}`}>{enrollment.courseTitle}</Link>
-            </h2>
-            <p className={`mb-4 ${mutedTextClass}`}>Giảng viên: {enrollment.instructorName}</p>
-            <p className={`mb-4 ${mutedTextClass}`}>
-              Giá: {formatPrice(enrollment.pricePaid)}
+          <CourseCard
+            key={enrollment.id}
+            to={`/courses/${enrollment.courseId}`}
+            title={enrollment.courseTitle}
+            thumbnailUrl={enrollment.thumbnailUrl}
+            instructorName={enrollment.instructorName}
+          >
+            <p className={`text-sm ${mutedTextClass}`}>
+              Đã thanh toán: {formatPrice(enrollment.pricePaid)} · Ngày {formatDate(enrollment.enrolledAt)}
             </p>
-            <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-200 pt-3 text-sm dark:border-slate-700">
-              <span className={mutedTextClass}>Đăng ký ngày {formatDate(enrollment.enrolledAt)}</span>
-              <Link className="font-semibold text-teal-700 hover:underline dark:text-teal-400" to={`/courses/${enrollment.courseId}`}>
-                Vào học →
-              </Link>
-            </div>
-          </article>
+            {/* Ca the da la link -> khong long them <Link> ben trong (HTML khong cho <a> trong <a>) */}
+            <p className="mt-2 font-semibold text-teal-700 dark:text-teal-400">Vào học →</p>
+          </CourseCard>
         ))}
       </div>
     </main>

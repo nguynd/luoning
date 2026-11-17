@@ -31,6 +31,9 @@ app:
     expiration-minutes: 1440
   storage:
     video-dir: uploads/videos
+    image-dir: uploads/images
+    # Frontend se tu thu nho anh truoc khi gui; gioi han nay chan nguoi goi API truc tiep
+    image-max-size: 5MB
   admin:
     email: ${ADMIN_EMAIL}
     password: ${ADMIN_PASSWORD}

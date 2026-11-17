@@ -1,10 +1,31 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import client from '../api/client'
+import CourseCard from '../components/CourseCard'
 import ErrorAlert from '../components/ErrorAlert'
 import Pagination from '../components/Pagination'
 import { cardClass, inputClass, mutedTextClass, primaryButtonClass } from '../styles'
-import { formatPrice } from '../utils/format'
+import { formatPrice, formatTotalDuration } from '../utils/format'
+
+// "12 bai · 3 giờ 20 phút" (an phan thoi luong neu chua co video)
+function CourseMeta({ stats }) {
+  if (!stats) {
+    return null
+  }
+  if (stats.lessonCount === 0) {
+    return (
+      <p className={`text-sm ${mutedTextClass}`}>
+        Sắp ra mắt
+      </p>
+    )
+  }
+  const duration = formatTotalDuration(stats.totalDurationSeconds)
+  return (
+    <p className={`text-sm ${mutedTextClass}`}>
+      {stats.lessonCount} bài{duration && ` · ${duration}`}
+    </p>
+  )
+}
 
 function CourseListPage() {
   // Tu khoa va so trang nam tren URL: /?q=java&page=1
@@ -99,16 +120,16 @@ function CourseListPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {courses.map((course) => (
-          <article className={`flex flex-col ${cardClass} p-5`} key={course.id}>
-            <h2 className="mb-2 text-lg font-semibold wrap-anywhere">
-              <Link className="hover:underline" to={`/courses/${course.id}`}>{course.title}</Link>
-            </h2>
-            <p className={`mb-4 line-clamp-3 wrap-anywhere ${mutedTextClass}`}>{course.description}</p>
-            <div className="mt-auto flex justify-between gap-3 border-t border-slate-200 pt-3 text-sm dark:border-slate-700">
-              <span className={mutedTextClass}>{course.instructorName}</span>
-              <span className="font-semibold whitespace-nowrap text-teal-700 dark:text-teal-400">{formatPrice(course.price)}</span>
-            </div>
-          </article>
+          <CourseCard
+            key={course.id}
+            to={`/courses/${course.id}`}
+            title={course.title}
+            thumbnailUrl={course.thumbnailUrl}
+            instructorName={course.instructorName}
+          >
+            <CourseMeta stats={course.stats} />
+            <p className="mt-2 font-bold text-teal-700 dark:text-teal-400">{formatPrice(course.price)}</p>
+          </CourseCard>
         ))}
       </div>
 

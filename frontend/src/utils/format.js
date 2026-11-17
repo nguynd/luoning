@@ -14,3 +14,17 @@ export function formatDuration(seconds) {
 export function formatDate(isoString) {
   return new Date(isoString).toLocaleDateString('vi-VN')
 }
+
+// Tong thoi luong khoa hoc: 12000 -> "3 giờ 20 phút", 2700 -> "45 phút", 0 -> ""
+export function formatTotalDuration(seconds) {
+  if (!seconds) {
+    return ''
+  }
+  const totalMinutes = Math.round(seconds / 60)
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  if (hours === 0) {
+    return `${minutes} phút`
+  }
+  return minutes === 0 ? `${hours} giờ` : `${hours} giờ ${minutes} phút`
+}

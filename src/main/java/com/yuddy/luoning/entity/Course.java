@@ -46,6 +46,10 @@ public class Course {
     @JoinColumn(name = "instructor_id")
     private User instructor;
 
+    // Ten file anh bia trong thu muc uploads/images (null = chua co anh)
+    @Column(length = 64)
+    private String thumbnailFileName;
+
     // Khoa cu trong DB nhan PUBLISHED (giu nguyen hanh vi), khoa moi tao la DRAFT
     @Enumerated(EnumType.STRING)
     @ColumnDefault("'PUBLISHED'")
@@ -112,6 +116,14 @@ public class Course {
 
     public void setTargetAudience(String targetAudience) {
         this.targetAudience = targetAudience;
+    }
+
+    public String getThumbnailFileName() {
+        return thumbnailFileName;
+    }
+
+    public void setThumbnailFileName(String thumbnailFileName) {
+        this.thumbnailFileName = thumbnailFileName;
     }
 
     public CourseStatus getStatus() {

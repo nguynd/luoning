@@ -7,12 +7,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.yuddy.luoning.dto.CourseRequest;
 import com.yuddy.luoning.dto.CourseResponse;
@@ -35,17 +37,20 @@ public class CourseService {
     private final LessonRepository lessonRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final VideoStorageService videoStorageService;
+    private final ImageStorageService imageStorageService;
 
     public CourseService(CourseRepository courseRepository,
             UserService userService,
             LessonRepository lessonRepository,
             EnrollmentRepository enrollmentRepository,
-            VideoStorageService videoStorageService) {
+            VideoStorageService videoStorageService,
+            ImageStorageService imageStorageService) {
         this.courseRepository = courseRepository;
         this.userService = userService;
         this.lessonRepository = lessonRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.videoStorageService = videoStorageService;
+        this.imageStorageService = imageStorageService;
     }
 
     @Transactional(readOnly = true)
@@ -170,6 +175,38 @@ public class CourseService {
         return new CourseResponse(course);
     }
 
+    @Transactional
+    public CourseResponse uploadThumbnail(Long id, MultipartFile file, Long currentUserId) {
+        Course course = findOwnedCourse(id, currentUserId);
+        String oldFile = course.getThumbnailFileName();
+
+        course.setThumbnailFileName(imageStorageService.store(file));
+        // Anh cu chi bi xoa khi DB da tro sang anh moi
+        if (oldFile != null) {
+            imageStorageService.deleteAfterCommit(oldFile);
+        }
+        return new CourseResponse(course);
+    }
+
+    @Transactional
+    public CourseResponse deleteThumbnail(Long id, Long currentUserId) {
+        Course course = findOwnedCourse(id, currentUserId);
+        if (course.getThumbnailFileName() != null) {
+            imageStorageService.deleteAfterCommit(course.getThumbnailFileName());
+            course.setThumbnailFileName(null);
+        }
+        return new CourseResponse(course);
+    }
+
+    @Transactional(readOnly = true)
+    public Resource loadThumbnail(Long id) {
+        Course course = findCourse(id);
+        if (course.getThumbnailFileName() == null) {
+            throw ApiException.notFound("Khoa hoc chua co anh bia");
+        }
+        return imageStorageService.load(course.getThumbnailFileName());
+    }
+
     // Cac truong gioi thieu them. Truong nao request khong gui (null) thi giu nguyen.
     private void applyDetails(Course course, CourseRequest request) {
         if (request.getSubtitle() != null) {
@@ -221,6 +258,9 @@ public class CourseService {
             }
         }
         lessonRepository.deleteAll(lessons);
+        if (course.getThumbnailFileName() != null) {
+            imageStorageService.deleteAfterCommit(course.getThumbnailFileName());
+        }
         courseRepository.delete(course);
     }
 

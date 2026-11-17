@@ -15,6 +15,7 @@ public class CourseResponse {
     private final List<String> learningOutcomes;
     private final List<String> requirements;
     private final List<String> targetAudience;
+    private final String thumbnailUrl;
     private final double price;
     private final Long instructorId;
     private final String instructorName;
@@ -34,11 +35,22 @@ public class CourseResponse {
         this.learningOutcomes = splitLines(course.getLearningOutcomes());
         this.requirements = splitLines(course.getRequirements());
         this.targetAudience = splitLines(course.getTargetAudience());
+        this.thumbnailUrl = thumbnailUrl(course);
         this.price = course.getPrice();
         this.instructorId = course.getInstructor().getId();
         this.instructorName = course.getInstructor().getFullName();
         this.status = course.getStatus();
         this.stats = stats;
+    }
+
+    // Duong dan tuong doi, frontend tu ghep voi dia chi backend.
+    // ?v=<ten file>: doi anh -> URL doi -> trinh duyet tai anh moi thay vi dung anh cu trong cache
+    public static String thumbnailUrl(Course course) {
+        String fileName = course.getThumbnailFileName();
+        if (fileName == null) {
+            return null;
+        }
+        return "/api/courses/" + course.getId() + "/thumbnail?v=" + fileName;
     }
 
     // DB luu "muc 1\nmuc 2" -> API tra ["muc 1", "muc 2"]. Frontend khong can biet cach luu.
@@ -75,6 +87,10 @@ public class CourseResponse {
 
     public List<String> getTargetAudience() {
         return targetAudience;
+    }
+
+    public String getThumbnailUrl() {
+        return thumbnailUrl;
     }
 
     public double getPrice() {

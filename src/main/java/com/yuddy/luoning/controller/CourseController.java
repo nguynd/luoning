@@ -1,6 +1,13 @@
 package com.yuddy.luoning.controller;
 
+import java.time.Duration;
+
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -13,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.yuddy.luoning.dto.CourseRequest;
 import com.yuddy.luoning.dto.CourseResponse;
@@ -72,6 +80,31 @@ public class CourseController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCourse(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         courseService.deleteCourse(id, CurrentUser.id(jwt));
+    }
+
+    // form-data: file = <anh jpg/png/webp, toi da 2 MB>
+    @PostMapping(path = "/{id}/thumbnail", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public CourseResponse uploadThumbnail(@PathVariable Long id,
+            @RequestParam("file") MultipartFile file,
+            @AuthenticationPrincipal Jwt jwt) {
+        return courseService.uploadThumbnail(id, file, CurrentUser.id(jwt));
+    }
+
+    @DeleteMapping("/{id}/thumbnail")
+    public CourseResponse deleteThumbnail(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return courseService.deleteThumbnail(id, CurrentUser.id(jwt));
+    }
+
+    // Cong khai (GET /api/courses/** da permitAll). URL co ?v=<ten file> nen moi lan doi anh la URL moi
+    // -> cho trinh duyet cache 1 nam, khong so hien anh cu.
+    @GetMapping("/{id}/thumbnail")
+    public ResponseEntity<Resource> getThumbnail(@PathVariable Long id) {
+        Resource image = courseService.loadThumbnail(id);
+        MediaType type = MediaTypeFactory.getMediaType(image).orElse(MediaType.APPLICATION_OCTET_STREAM);
+        return ResponseEntity.ok()
+                .contentType(type)
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic())
+                .body(image);
     }
 
 }
