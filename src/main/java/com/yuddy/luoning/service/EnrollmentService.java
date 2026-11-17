@@ -50,7 +50,7 @@ public class EnrollmentService {
     @Transactional(readOnly = true)
     public List<EnrollmentResponse> getMyEnrollments(Long userId) {
         List<EnrollmentResponse> result = new ArrayList<>();
-        for (Enrollment enrollment : enrollmentRepository.findByUserId(userId)) {
+        for (Enrollment enrollment : enrollmentRepository.findByUserIdOrderByEnrolledAtDesc(userId)) {
             result.add(new EnrollmentResponse(enrollment));
         }
         return result;

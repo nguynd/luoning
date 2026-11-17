@@ -4,7 +4,7 @@ import { secondaryButtonClass } from '../styles'
 
 // Menu theo vai tro: moi vai tro thay dung nhung muc minh dung duoc
 const MENU = {
-  STUDENT: [],
+  STUDENT: [{ to: '/my-courses', label: 'Khóa học của tôi' }],
   INSTRUCTOR: [{ to: '/instructor', label: 'Quản lý khóa học' }],
   ADMIN: [],
 }

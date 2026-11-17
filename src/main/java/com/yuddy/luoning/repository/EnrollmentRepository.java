@@ -15,7 +15,9 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     Optional<Enrollment> findByUserIdAndCourseId(Long userId, Long courseId);
 
-    List<Enrollment> findByUserId(Long userId);
+    // Trang "Khoa hoc cua toi": JOIN san course + giang vien (tranh N+1), moi dang ky len dau
+    @EntityGraph(attributePaths = {"course", "course.instructor"})
+    List<Enrollment> findByUserIdOrderByEnrolledAtDesc(Long userId);
 
     boolean existsByCourseId(Long courseId);
 

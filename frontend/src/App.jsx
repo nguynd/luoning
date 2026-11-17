@@ -6,6 +6,7 @@ import CourseListPage from './pages/CourseListPage'
 import InstructorDashboardPage from './pages/InstructorDashboardPage'
 import LessonPage from './pages/LessonPage'
 import LoginPage from './pages/LoginPage'
+import MyCoursesPage from './pages/MyCoursesPage'
 import NotFoundPage from './pages/NotFoundPage'
 import RegisterPage from './pages/RegisterPage'
 
@@ -21,6 +22,11 @@ function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/courses/:courseId" element={<CourseDetailPage />} />
         <Route path="/courses/:courseId/lessons/:lessonId" element={<LessonPage />} />
+
+        {/* Chi hoc vien */}
+        <Route element={<RequireRole roles={['STUDENT']} />}>
+          <Route path="/my-courses" element={<MyCoursesPage />} />
+        </Route>
 
         {/* Chi giang vien (va admin) */}
         <Route element={<RequireRole roles={['INSTRUCTOR', 'ADMIN']} />}>
