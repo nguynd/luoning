@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import client from '../api/client'
 import { formatPrice } from '../utils/format'
-import { courseUrl } from '../utils/courseUrl'
+import { courseUrl } from '../utils/slug'
 
 const cardClass = 'rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800'
 const inputClass = 'mt-1.5 block w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 font-normal focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-900'
@@ -72,7 +72,7 @@ function InstructorDashboardPage() {
 
                   <Link
                     className="whitespace-nowrap text-sm font-medium text-teal-700 hover:underline dark:text-teal-400"
-                    to={courseUrl(course)}
+                    to={courseUrl(course.id, course.title)}
                   >
                     Xem trang khóa học
                   </Link>

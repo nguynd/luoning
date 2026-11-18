@@ -18,6 +18,7 @@ import com.yuddy.luoning.dto.LessonResponse;
 import com.yuddy.luoning.entity.Course;
 import com.yuddy.luoning.entity.Lesson;
 import com.yuddy.luoning.exception.ApiException;
+import com.yuddy.luoning.repository.LessonProgressRepository;
 import com.yuddy.luoning.repository.LessonRepository;
 import com.yuddy.luoning.security.VideoTokenService;
 
@@ -25,6 +26,7 @@ import com.yuddy.luoning.security.VideoTokenService;
 public class LessonService {
 
     private final LessonRepository lessonRepository;
+    private final LessonProgressRepository progressRepository;
     private final CourseService courseService;
     private final EnrollmentService enrollmentService;
     private final VideoStorageService videoStorageService;
@@ -32,12 +34,14 @@ public class LessonService {
     private final String publicBaseUrl;
 
     public LessonService(LessonRepository lessonRepository,
+            LessonProgressRepository progressRepository,
             CourseService courseService,
             EnrollmentService enrollmentService,
             VideoStorageService videoStorageService,
             VideoTokenService videoTokenService,
             @Value("${app.public-base-url}") String publicBaseUrl) {
         this.lessonRepository = lessonRepository;
+        this.progressRepository = progressRepository;
         this.courseService = courseService;
         this.enrollmentService = enrollmentService;
         this.videoStorageService = videoStorageService;
@@ -138,6 +142,8 @@ public class LessonService {
         if (lesson.getVideoFileName() != null) {
             videoStorageService.deleteAfterCommit(lesson.getVideoFileName());
         }
+        // Tien do cua hoc vien trong bai nay tro toi bai (khoa ngoai) -> xoa truoc
+        progressRepository.deleteByLessonId(lessonId);
         lessonRepository.delete(lesson);
 
         // Danh so lai cac bai con lai de khong bi hong thu tu (1, 2, 4 → 1, 2, 3)

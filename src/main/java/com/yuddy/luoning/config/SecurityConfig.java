@@ -62,8 +62,13 @@ public class SecurityConfig {
                         .requestMatchers("/api/courses/*/live/**").authenticated()
                         // Cac API thi con lai (hoc vien lam bai) phai dang nhap
                         .requestMatchers("/api/courses/*/exams/**").authenticated()
+                        // Tien do la du lieu rieng cua hoc vien -> phai dat TRUOC quy tac GET cong khai ben duoi,
+                        // neu khong khach goi duoc vao (jwt null -> loi 500)
+                        .requestMatchers(HttpMethod.GET, "/api/courses/*/progress").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/courses/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/courses/*/enroll").hasRole("STUDENT")
+                        // Phai dat TRUOC quy tac "PUT /api/courses/** chi giang vien" ben duoi (khop quy tac dau tien)
+                        .requestMatchers(HttpMethod.PUT, "/api/courses/*/lessons/*/progress").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.POST, "/api/courses/**").hasAnyRole("INSTRUCTOR", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/courses/**").hasAnyRole("INSTRUCTOR", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/courses/**").hasAnyRole("INSTRUCTOR", "ADMIN")
