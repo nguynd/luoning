@@ -56,7 +56,21 @@ public class Course {
     @Column(nullable = false, length = 20)
     private CourseStatus status = CourseStatus.DRAFT;
 
+    // Khoa cu trong DB (truoc khi co cot nay) nhan OTHER
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'OTHER'")
+    @Column(nullable = false, length = 30)
+    private Category category = Category.OTHER;
+
     public Course() {
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public void setCategory(Category category) {
+        this.category = category;
     }
 
     public Course(String title, String description, double price, User instructor) {

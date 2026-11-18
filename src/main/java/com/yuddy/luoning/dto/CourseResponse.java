@@ -20,6 +20,9 @@ public class CourseResponse {
     private final Long instructorId;
     private final String instructorName;
     private final CourseStatus status;
+    // "IT" de loc/sua, "Công nghệ thông tin" de hien thi
+    private final String category;
+    private final String categoryLabel;
     // null khi API khong can thong ke (vd vua tao/sua khoa hoc)
     private final CourseStats stats;
 
@@ -40,6 +43,8 @@ public class CourseResponse {
         this.instructorId = course.getInstructor().getId();
         this.instructorName = course.getInstructor().getFullName();
         this.status = course.getStatus();
+        this.category = course.getCategory().name();
+        this.categoryLabel = course.getCategory().getLabel();
         this.stats = stats;
     }
 
@@ -59,6 +64,14 @@ public class CourseResponse {
             return List.of();
         }
         return Arrays.stream(text.split("\n")).toList();
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public String getCategoryLabel() {
+        return categoryLabel;
     }
 
     public Long getId() {

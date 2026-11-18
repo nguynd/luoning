@@ -12,7 +12,8 @@ function initials(title) {
 }
 
 // Anh bia ty le 16:9. Chua co anh (hoac anh loi) -> khoi mau + chu cai dau, giao dien khong bi vo
-function CourseThumbnail({ url, title, className = '' }) {
+// eager: anh chac chan hien ngay khi mo trang (dau trang chi tiet) -> tai ngay, khong lazy
+function CourseThumbnail({ url, title, className = '', eager = false }) {
   // Nho URL NAO bi loi, khong chi "co loi hay khong".
   // Doi anh (URL moi) -> failedSrc khong con trung src -> tu thu tai anh moi, khong can useEffect reset
   const [failedSrc, setFailedSrc] = useState(null)
@@ -31,7 +32,7 @@ function CourseThumbnail({ url, title, className = '' }) {
       className={`aspect-video w-full object-cover ${className}`}
       src={src}
       alt={title}
-      loading="lazy"
+      loading={eager ? 'eager' : 'lazy'}
       onError={() => setFailedSrc(src)}
     />
   )

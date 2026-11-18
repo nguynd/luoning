@@ -20,6 +20,7 @@ import com.yuddy.luoning.dto.CourseRequest;
 import com.yuddy.luoning.dto.CourseResponse;
 import com.yuddy.luoning.dto.CourseStats;
 import com.yuddy.luoning.dto.PageResponse;
+import com.yuddy.luoning.entity.Category;
 import com.yuddy.luoning.entity.Course;
 import com.yuddy.luoning.entity.CourseStatus;
 import com.yuddy.luoning.entity.Lesson;
@@ -54,15 +55,18 @@ public class CourseService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<CourseResponse> searchCourses(String keyword, int page, int size) {
+    public PageResponse<CourseResponse> searchCourses(String keyword, Category category, int page, int size) {
         // Chan gia tri xau: page am lam PageRequest nem loi, size qua lon lam nang server
         int safePage = Math.max(page, 0);
         int safeSize = Math.clamp(size, 1, 50);
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "id"));
 
-        // Trang chu chi hien khoa dang ban
-        Page<Course> courses = courseRepository
-                .findByStatusAndTitleContainingIgnoreCase(CourseStatus.PUBLISHED, keyword.trim(), pageable);
+        // Trang chu chi hien khoa dang ban. category null = moi linh vuc
+        String trimmed = keyword.trim();
+        Page<Course> courses = category == null
+                ? courseRepository.findByStatusAndTitleContainingIgnoreCase(CourseStatus.PUBLISHED, trimmed, pageable)
+                : courseRepository.findByStatusAndCategoryAndTitleContainingIgnoreCase(
+                        CourseStatus.PUBLISHED, category, trimmed, pageable);
 
         // Thong ke cho CA trang: tong cong 2 cau SQL, du trang co 12 hay 50 khoa
         Map<Long, CourseStats> stats = loadStats(courses.map(Course::getId).getContent());
@@ -220,6 +224,9 @@ public class CourseService {
         }
         if (request.getTargetAudience() != null) {
             course.setTargetAudience(joinLines(request.getTargetAudience()));
+        }
+        if (request.getCategory() != null) {
+            course.setCategory(request.getCategory());
         }
     }
 

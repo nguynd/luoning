@@ -10,6 +10,7 @@ public class LessonResponse {
     private final String title;
     private final int orderIndex;
     private final Integer durationSeconds;
+    private final boolean preview;
 
     public LessonResponse(Lesson lesson) {
         this.id = lesson.getId();
@@ -17,6 +18,7 @@ public class LessonResponse {
         this.title = lesson.getTitle();
         this.orderIndex = lesson.getOrderIndex();
         this.durationSeconds = lesson.getDurationSeconds();
+        this.preview = lesson.isPreview();
     }
 
     public Long getId() {
@@ -33,6 +35,10 @@ public class LessonResponse {
 
     public int getOrderIndex() {
         return orderIndex;
+    }
+
+    public boolean isPreview() {
+        return preview;
     }
 
     public Integer getDurationSeconds() {

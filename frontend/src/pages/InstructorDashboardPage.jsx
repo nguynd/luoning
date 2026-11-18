@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import client from '../api/client'
 import { formatPrice } from '../utils/format'
+import { courseUrl } from '../utils/courseUrl'
 
 const cardClass = 'rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800'
 const inputClass = 'mt-1.5 block w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 font-normal focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-900'
@@ -55,14 +56,28 @@ function InstructorDashboardPage() {
 
         <ul className="space-y-3">
           {courses.map((course) => (
-            <li key={course.id}>
-              <Link
-                className={`flex items-center justify-between gap-4 ${cardClass} hover:border-teal-700`}
-                to={`/instructor/courses/${course.id}`}
-              >
-                <span className="font-semibold wrap-anywhere">{course.title}</span>
-                <span className="whitespace-nowrap text-teal-700 dark:text-teal-400">{formatPrice(course.price)}</span>
-              </Link>
+            <li key={course.id} className={cardClass}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Link
+                  className="font-semibold wrap-anywhere hover:text-teal-700 dark:hover:text-teal-400"
+                  to={`/instructor/courses/${course.id}`}
+                >
+                  {course.title}
+                </Link>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  <span className="whitespace-nowrap text-slate-600 dark:text-slate-400">
+                    {formatPrice(course.price)}
+                  </span>
+
+                  <Link
+                    className="whitespace-nowrap text-sm font-medium text-teal-700 hover:underline dark:text-teal-400"
+                    to={courseUrl(course)}
+                  >
+                    Xem trang khóa học
+                  </Link>
+                </div>
+              </div>
             </li>
           ))}
         </ul>

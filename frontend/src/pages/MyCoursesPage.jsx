@@ -5,6 +5,7 @@ import CourseCard from '../components/CourseCard'
 import ErrorAlert from '../components/ErrorAlert'
 import { cardClass, mutedTextClass, primaryButtonClass } from '../styles'
 import { formatDate, formatPrice } from '../utils/format'
+import { courseUrl } from '../utils/slug'
 
 // Cac khoa hoc vien da dang ky (route nay chi danh cho STUDENT, xem App.jsx)
 function MyCoursesPage() {
@@ -36,7 +37,7 @@ function MyCoursesPage() {
         {enrollments?.map((enrollment) => (
           <CourseCard
             key={enrollment.id}
-            to={`/courses/${enrollment.courseId}`}
+            to={courseUrl(enrollment.courseId, enrollment.courseTitle)}
             title={enrollment.courseTitle}
             thumbnailUrl={enrollment.thumbnailUrl}
             instructorName={enrollment.instructorName}

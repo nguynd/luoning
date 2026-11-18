@@ -1,13 +1,56 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import client from '../api/client'
+import CourseThumbnail from '../components/CourseThumbnail'
 import ErrorAlert from '../components/ErrorAlert'
 import { useAuth } from '../context/AuthContext'
 import { cardClass, mutedTextClass, primaryButtonClass } from '../styles'
-import { formatDuration, formatPrice } from '../utils/format'
+import { lastCourseListUrl } from '../utils/courseListUrl'
+import { isNotFoundError } from '../utils/errors'
+import { courseUrl, parseIdParam } from '../utils/slug'
+import NotFoundPage from './NotFoundPage'
+import { formatDuration, formatPrice, formatTotalDuration } from '../utils/format'
+
+const tagClass = 'ml-2 rounded bg-teal-100 px-1.5 py-0.5 text-xs text-teal-800 dark:bg-teal-900 dark:text-teal-200'
+
+// Khoi noi dung co tieu de. Danh sach rong -> an ca khoi (khoa chua nhap thi khong hien khung trong)
+function Section({ title, children }) {
+  return (
+    <section className={`mb-6 ${cardClass}`}>
+      <h2 className="mb-4 text-xl font-bold">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+function CheckList({ items }) {
+  return (
+    <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+      {items.map((item) => (
+        <li className="flex gap-2" key={item}>
+          <span className="text-teal-600 dark:text-teal-400">✓</span>
+          <span>{item}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function BulletList({ items }) {
+  return (
+    <ul className="list-disc space-y-1 pl-5">
+      {items.map((item) => <li key={item}>{item}</li>)}
+    </ul>
+  )
+}
 
 function CourseDetailPage() {
-  const { courseId } = useParams()
+  // URL dang /courses/22-mang-may-tinh-co-ban -> chi lay so 22
+  const { courseId: courseParam } = useParams()
+  const courseId = parseIdParam(courseParam)
+  const location = useLocation()
+  // Quay lai dung trang/tu khoa cua danh sach lan cuoi xem (ke ca khi da vao bai hoc roi quay ra)
+  const backTo = lastCourseListUrl()
   const { user, loading: authLoading } = useAuth()
   const [course, setCourse] = useState(null)
   const [lessons, setLessons] = useState([])
@@ -18,6 +61,9 @@ function CourseDetailPage() {
 
   // Thong tin khoa hoc va danh sach bai la cong khai
   useEffect(() => {
+    if (courseId === null) {
+      return // URL sai -> khong goi API, ben duoi hien trang 404
+    }
     Promise.all([
       client.get(`/courses/${courseId}`),
       client.get(`/courses/${courseId}/lessons`),
@@ -31,12 +77,12 @@ function CourseDetailPage() {
 
   // Chi hoc vien moi can biet minh da dang ky khoa nay chua
   useEffect(() => {
-    if (user?.role !== 'STUDENT') {
+    if (user?.role !== 'STUDENT' || courseId === null) {
       return
     }
     client.get('/enrollments/me')
       .then((response) => {
-        setEnrolled(response.data.some((enrollment) => enrollment.courseId === Number(courseId)))
+        setEnrolled(response.data.some((enrollment) => enrollment.courseId === courseId))
       })
   }, [user, courseId])
 
@@ -53,87 +99,197 @@ function CourseDetailPage() {
     }
   }
 
+  // /courses/9999, /courses/abc, khoa con nhap -> trang 404
+  if (courseId === null || isNotFoundError(error)) {
+    return <NotFoundPage />
+  }
+
   if (error) {
     return (
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-8">
         <ErrorAlert error={error} fallback="Không tải được khóa học" />
       </main>
     )
   }
 
-  if (!course) {
-    return <main className={`mx-auto max-w-5xl px-4 py-8 ${mutedTextClass}`}>Đang tải...</main>
+  // course.id khac courseId: dang chuyen sang khoa khac, du lieu cu chua duoc thay
+  if (!course || course.id !== courseId) {
+    return <main className={`mx-auto max-w-6xl px-4 py-8 ${mutedTextClass}`}>Đang tải...</main>
+  }
+
+  // /courses/22 hoac slug cu (khoa da doi ten) -> chuyen sang URL dung, replace de nut Back khong quay lai URL cu.
+  // state: giu thong tin di kem (vd state.from cua trang dang nhap)
+  const basePath = courseUrl(course.id, course.title)
+  if (location.pathname !== basePath) {
+    return <Navigate to={basePath + location.search} state={location.state} replace />
   }
 
   const isOwner = user?.id === course.instructorId
   const canWatch = enrolled || isOwner
+  const stats = course.stats
+  const totalDuration = formatTotalDuration(stats?.totalDurationSeconds)
+  // Bai xem thu dau tien dong vai "video gioi thieu" khi bam vao anh bia
+  const introLesson = lessons.find((lesson) => lesson.preview)
+  const firstLesson = lessons[0]
 
   function renderAction() {
     if (authLoading) {
       return null
     }
     if (!user) {
-      return <Link className={`inline-block ${primaryButtonClass}`} to="/login">Đăng nhập để đăng ký</Link>
+      // state.from: dang nhap xong quay lai dung trang khoa hoc nay
+      return (
+        <Link className={`block text-center ${primaryButtonClass}`} to="/login" state={{ from: location }}>
+          Đăng nhập để đăng ký
+        </Link>
+      )
     }
     if (isOwner) {
-      return <p className="font-semibold text-teal-700 dark:text-teal-400">Bạn là giảng viên của khóa học này</p>
+      return (
+        <>
+          <p className="mb-3 font-semibold text-teal-700 dark:text-teal-400">Bạn là giảng viên của khóa học này</p>
+          <Link className={`block text-center ${primaryButtonClass}`} to="/instructor">Quản lý khóa học</Link>
+        </>
+      )
     }
     if (enrolled) {
-      return <p className="font-semibold text-teal-700 dark:text-teal-400">Bạn đã đăng ký khóa học này</p>
+      // P2 se doi thanh "Hoc tiep" (mo dung bai/giay dang hoc do)
+      return firstLesson ? (
+        <Link className={`block text-center ${primaryButtonClass}`} to={`${basePath}/lessons/${firstLesson.id}`}>
+          Vào học
+        </Link>
+      ) : (
+        <p className="font-semibold text-teal-700 dark:text-teal-400">Bạn đã đăng ký · khóa học sắp có bài</p>
+      )
     }
     if (user.role !== 'STUDENT') {
       return null
     }
     return (
-      <button className={primaryButtonClass} type="button" onClick={handleEnroll} disabled={enrolling}>
-        {enrolling ? 'Đang đăng ký...' : 'Đăng ký học'}
+      <button className={`w-full ${primaryButtonClass}`} type="button" onClick={handleEnroll} disabled={enrolling}>
+        {enrolling ? 'Đang đăng ký...' : course.price === 0 ? 'Đăng ký miễn phí' : 'Đăng ký học'}
       </button>
     )
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <Link className="text-sm text-teal-700 hover:underline dark:text-teal-400" to="/">← Tất cả khóa học</Link>
-
-      <section className={`mt-4 ${cardClass}`}>
-        <h1 className="mb-2 text-3xl font-bold wrap-anywhere">{course.title}</h1>
-        <p className={`mb-4 ${mutedTextClass}`}>Giảng viên: {course.instructorName}</p>
-        <p className="mb-6 whitespace-pre-line wrap-anywhere">{course.description}</p>
-
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-4 dark:border-slate-700">
-          <span className="text-2xl font-bold text-teal-700 dark:text-teal-400">{formatPrice(course.price)}</span>
-          {renderAction()}
-        </div>
-        {enrollError && (
-          <div className="mt-4">
-            <ErrorAlert error={enrollError} fallback="Không đăng ký được khóa học" />
+    <main>
+      {/* ===== Phan dau trang (nen toi) ===== */}
+      <section className="bg-slate-900 text-white">
+        <div className="mx-auto max-w-6xl px-4 py-8 lg:py-10">
+          <p className="text-sm">
+            <Link className="text-teal-300 hover:underline" to={backTo}>← Tất cả khóa học</Link>
+            {/* Bam vao linh vuc -> danh sach da loc san theo linh vuc do */}
+            <span className="mx-2 text-slate-500">/</span>
+            <Link className="text-teal-300 hover:underline" to={`/?category=${course.category}`}>{course.categoryLabel}</Link>
+          </p>
+          <div className="mt-4 lg:max-w-[calc(100%-380px)]">
+            <h1 className="mb-3 text-3xl font-bold wrap-anywhere lg:text-4xl">{course.title}</h1>
+            {course.subtitle && <p className="mb-4 text-lg text-slate-200">{course.subtitle}</p>}
+            <p className="text-slate-300">
+              Giảng viên: <span className="font-semibold text-white">{course.instructorName}</span>
+            </p>
+            {stats && (
+              <p className="mt-2 text-sm text-slate-300">
+                {stats.studentCount} học viên · {stats.lessonCount} bài{totalDuration && ` · ${totalDuration}`}
+              </p>
+            )}
           </div>
-        )}
+        </div>
       </section>
 
-      <section className={`mt-6 ${cardClass}`}>
-        <h2 className="mb-4 text-xl font-semibold">Nội dung khóa học ({lessons.length} bài)</h2>
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 lg:grid-cols-[1fr_340px]">
+        {/* ===== Cot phai: anh bia + gia + nut (mobile: nam tren noi dung) ===== */}
+        <aside className="lg:order-2">
+          <div className={`overflow-hidden p-0! lg:sticky lg:top-4 ${cardClass}`}>
+            {introLesson ? (
+              <Link className="group relative block" to={`${basePath}/lessons/${introLesson.id}`}>
+                <CourseThumbnail url={course.thumbnailUrl} title={course.title} eager />
+                <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 text-white transition group-hover:bg-black/55">
+                  <span className="flex size-14 items-center justify-center rounded-full bg-white text-2xl text-slate-900">▶</span>
+                  <span className="font-semibold">Xem giới thiệu khóa học</span>
+                </span>
+              </Link>
+            ) : (
+              <CourseThumbnail url={course.thumbnailUrl} title={course.title} eager />
+            )}
 
-        {lessons.length === 0 && <p className={mutedTextClass}>Khóa học chưa có bài giảng.</p>}
+            <div className="p-5">
+              <p className="mb-4 text-3xl font-bold">{formatPrice(course.price)}</p>
+              {renderAction()}
+              {enrollError && (
+                <div className="mt-4">
+                  <ErrorAlert error={enrollError} fallback="Không đăng ký được khóa học" />
+                </div>
+              )}
 
-        <ol className="divide-y divide-slate-200 dark:divide-slate-700">
-          {lessons.map((lesson) => (
-            <li className="flex items-center justify-between gap-4 py-3" key={lesson.id}>
-              <span>
-                <span className={`mr-3 ${mutedTextClass}`}>{lesson.orderIndex}.</span>
-                {canWatch ? (
-                  <Link className="hover:underline" to={`/courses/${courseId}/lessons/${lesson.id}`}>{lesson.title}</Link>
-                ) : (
-                  lesson.title
-                )}
-              </span>
-              <span className={`whitespace-nowrap text-sm ${mutedTextClass}`}>
-                {formatDuration(lesson.durationSeconds)}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </section>
+              {stats && (
+                <ul className={`mt-5 space-y-1 text-sm ${mutedTextClass}`}>
+                  <li>🎬 {stats.lessonCount} bài giảng{totalDuration && ` · ${totalDuration} video`}</li>
+                  {lessons.some((lesson) => lesson.preview) && <li>👀 Có bài xem thử miễn phí</li>}
+                  <li>📝 Bài kiểm tra giữa kỳ và cuối kỳ</li>
+                  <li>📡 Lớp học trực tuyến (live)</li>
+                </ul>
+              )}
+            </div>
+          </div>
+        </aside>
+
+        {/* ===== Cot trai: noi dung ===== */}
+        <div className="min-w-0 lg:order-1">
+          {course.learningOutcomes.length > 0 && (
+            <Section title="Bạn sẽ học được gì">
+              <CheckList items={course.learningOutcomes} />
+            </Section>
+          )}
+
+          <Section title="Nội dung khóa học">
+            <p className={`mb-3 text-sm ${mutedTextClass}`}>
+              {lessons.length} bài{totalDuration && ` · tổng thời lượng ${totalDuration}`}
+            </p>
+            {lessons.length === 0 && <p className={mutedTextClass}>Khóa học chưa có bài giảng.</p>}
+            <ol className="divide-y divide-slate-200 rounded-md border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+              {lessons.map((lesson) => {
+                const open = canWatch || lesson.preview
+                return (
+                  <li className="flex items-center justify-between gap-4 px-4 py-3" key={lesson.id}>
+                    <span className="min-w-0 wrap-anywhere">
+                      <span className={`mr-3 ${mutedTextClass}`}>{lesson.orderIndex}.</span>
+                      {open ? (
+                        <Link className="hover:underline" to={`${basePath}/lessons/${lesson.id}`}>{lesson.title}</Link>
+                      ) : (
+                        lesson.title
+                      )}
+                      {!canWatch && lesson.preview && <span className={tagClass}>Xem thử</span>}
+                    </span>
+                    <span className={`whitespace-nowrap text-sm ${mutedTextClass}`}>
+                      {open ? formatDuration(lesson.durationSeconds) : `🔒 ${formatDuration(lesson.durationSeconds)}`}
+                    </span>
+                  </li>
+                )
+              })}
+            </ol>
+          </Section>
+
+          {course.requirements.length > 0 && (
+            <Section title="Yêu cầu">
+              <BulletList items={course.requirements} />
+            </Section>
+          )}
+
+          {course.description && (
+            <Section title="Mô tả">
+              <p className="whitespace-pre-line wrap-anywhere">{course.description}</p>
+            </Section>
+          )}
+
+          {course.targetAudience.length > 0 && (
+            <Section title="Khóa học này dành cho ai">
+              <BulletList items={course.targetAudience} />
+            </Section>
+          )}
+        </div>
+      </div>
     </main>
   )
 }

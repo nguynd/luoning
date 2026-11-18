@@ -1,5 +1,10 @@
 package com.yuddy.luoning.controller;
 
+import com.yuddy.luoning.dto.CategoryResponse;
+import com.yuddy.luoning.entity.Category;
+import java.util.List;
+import java.util.Arrays;
+
 import java.time.Duration;
 
 import org.springframework.core.io.Resource;
@@ -45,9 +50,18 @@ public class CourseController {
     @GetMapping
     public PageResponse<CourseResponse> searchCourses(
             @RequestParam(defaultValue = "") String q,
+            // ?category=IT. Khong gui = moi linh vuc; gia tri la -> MethodArgumentTypeMismatchException -> 400
+            @RequestParam(required = false) Category category,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size) {
-        return courseService.searchCourses(q, page, size);
+        return courseService.searchCourses(q, category, page, size);
+    }
+
+    // Danh sach linh vuc cho frontend (nut loc, o chon trong form).
+    // Duong dan co dinh "categories" duoc Spring uu tien hon "/{id}" -> khong bi hieu nham la id.
+    @GetMapping("/categories")
+    public List<CategoryResponse> getCategories() {
+        return Arrays.stream(Category.values()).map(CategoryResponse::new).toList();
     }
 
     @PostMapping

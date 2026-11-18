@@ -70,20 +70,35 @@ public class LessonService {
                 request.getVideoUrl(),
                 request.getDurationSeconds(),
                 course);
+        lesson.setPreview(Boolean.TRUE.equals(request.getPreview()));
 
         return new LessonResponse(lessonRepository.save(lesson));
     }
 
+    // currentUserId == null: khach chua dang nhap
     @Transactional(readOnly = true)
     public LessonDetailResponse getLesson(Long courseId, Long lessonId, Long currentUserId) {
+        // Khoa nhap/da go thi khach khong duoc biet ton tai -> 404 (ke ca bai preview)
+        courseService.findVisibleCourse(courseId, currentUserId);
         Lesson lesson = findLesson(courseId, lessonId);
 
-        boolean isInstructor = lesson.getCourse().getInstructor().getId().equals(currentUserId);
-        if (!isInstructor && !enrollmentService.isEnrolled(currentUserId, courseId)) {
+        boolean fullAccess = hasFullAccess(lesson, currentUserId);
+        if (!fullAccess && !lesson.isPreview()) {
+            if (currentUserId == null) {
+                throw ApiException.unauthorized("Dang nhap va dang ky khoa hoc de xem bai nay");
+            }
             throw ApiException.forbidden("Ban chua dang ky khoa hoc nay");
         }
 
-        return toDetail(lesson, currentUserId);
+        return toDetail(lesson, currentUserId, fullAccess);
+    }
+
+    private boolean hasFullAccess(Lesson lesson, Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        return lesson.getCourse().getInstructor().getId().equals(userId)
+                || enrollmentService.isEnrolled(userId, lesson.getCourse().getId());
     }
 
     @Transactional
@@ -97,7 +112,7 @@ public class LessonService {
         if (oldFileName != null) {
             videoStorageService.deleteAfterCommit(oldFileName); // upload lại thì xóa file cũ
         }
-        return toDetail(lesson, currentUserId);
+        return toDetail(lesson, currentUserId, true);
     }
 
     @Transactional
@@ -108,8 +123,11 @@ public class LessonService {
         lesson.setTitle(request.getTitle());
         lesson.setVideoUrl(request.getVideoUrl());
         lesson.setDurationSeconds(request.getDurationSeconds());
+        if (request.getPreview() != null) {
+            lesson.setPreview(request.getPreview());
+        }
 
-        return toDetail(lesson, currentUserId);
+        return toDetail(lesson, currentUserId, true);
     }
 
     @Transactional
@@ -171,13 +189,13 @@ public class LessonService {
     }
 
     // Video da upload thi tra link phat kem token, chua co thi giu link ngoai cu
-    private LessonDetailResponse toDetail(Lesson lesson, Long userId) {
+    private LessonDetailResponse toDetail(Lesson lesson, Long userId, boolean fullAccess) {
         String videoUrl = lesson.getVideoUrl();
         if (lesson.getVideoFileName() != null) {
             String token = videoTokenService.createToken(userId, lesson.getId());
             videoUrl = publicBaseUrl + "/api/courses/" + lesson.getCourse().getId()
                     + "/lessons/" + lesson.getId() + "/video?token=" + token;
         }
-        return new LessonDetailResponse(lesson, videoUrl);
+        return new LessonDetailResponse(lesson, videoUrl, fullAccess);
     }
 }

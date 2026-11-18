@@ -16,6 +16,9 @@ public class LessonRequest {
     @PositiveOrZero
     private Integer durationSeconds;
 
+    // null = khong gui -> giu nguyen (giong cac truong moi cua CourseRequest)
+    private Boolean preview;
+
     public LessonRequest() {
     }
 
@@ -33,6 +36,14 @@ public class LessonRequest {
 
     public void setVideoUrl(String videoUrl) {
         this.videoUrl = videoUrl;
+    }
+
+    public Boolean getPreview() {
+        return preview;
+    }
+
+    public void setPreview(Boolean preview) {
+        this.preview = preview;
     }
 
     public Integer getDurationSeconds() {

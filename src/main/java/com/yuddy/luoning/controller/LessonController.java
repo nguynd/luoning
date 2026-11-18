@@ -55,7 +55,7 @@ public class LessonController {
     public LessonDetailResponse getLesson(@PathVariable Long courseId,
             @PathVariable Long lessonId,
             @AuthenticationPrincipal Jwt jwt) {
-        return lessonService.getLesson(courseId, lessonId, CurrentUser.id(jwt));
+        return lessonService.getLesson(courseId, lessonId, CurrentUser.idOrNull(jwt));
     }
 
     @PutMapping("/{lessonId}")

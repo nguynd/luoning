@@ -53,7 +53,7 @@ public class VideoTokenService {
                 .issuer("luoning")
                 .issuedAt(now)
                 .expiresAt(now.plus(EXPIRATION))
-                .subject(userId.toString())
+                .subject(userId == null ? "guest" : userId.toString()) // khach xem bai preview
                 .claim(PURPOSE_CLAIM, PURPOSE_VIDEO)
                 .claim(LESSON_CLAIM, lessonId.toString())
                 .build();

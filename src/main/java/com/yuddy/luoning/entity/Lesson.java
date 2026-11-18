@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 @Table(name = "lessons")
@@ -31,11 +32,25 @@ public class Lesson {
 
     private Integer durationSeconds;
 
+    // Bai "xem thu": ai cung xem duoc (ke ca khach), dung lam video gioi thieu khoa hoc.
+    // Bai cu trong DB nhan false.
+    @ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean preview = false;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "course_id")
     private Course course;
 
     public Lesson() {
+    }
+
+    public boolean isPreview() {
+        return preview;
+    }
+
+    public void setPreview(boolean preview) {
+        this.preview = preview;
     }
 
     public Lesson(String title, int orderIndex, String videoUrl, Integer durationSeconds, Course course) {

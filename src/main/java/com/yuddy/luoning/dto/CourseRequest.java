@@ -1,5 +1,7 @@
 package com.yuddy.luoning.dto;
 
+import com.yuddy.luoning.entity.Category;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
@@ -32,7 +34,19 @@ public class CourseRequest {
     @PositiveOrZero
     private double price;
 
+    // Gui chuoi ten enum, vd "IT". Gia tri la (vd "ABC") -> Jackson khong doc duoc -> 400.
+    // null: tao moi -> OTHER, sua -> giu nguyen
+    private Category category;
+
     public CourseRequest() {
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public void setCategory(Category category) {
+        this.category = category;
     }
 
     public String getTitle() {
