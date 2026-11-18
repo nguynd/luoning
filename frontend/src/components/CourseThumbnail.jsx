@@ -13,10 +13,12 @@ function initials(title) {
 
 // Anh bia ty le 16:9. Chua co anh (hoac anh loi) -> khoi mau + chu cai dau, giao dien khong bi vo
 function CourseThumbnail({ url, title, className = '' }) {
-  const [failed, setFailed] = useState(false)
+  // Nho URL NAO bi loi, khong chi "co loi hay khong".
+  // Doi anh (URL moi) -> failedSrc khong con trung src -> tu thu tai anh moi, khong can useEffect reset
+  const [failedSrc, setFailedSrc] = useState(null)
   const src = assetUrl(url)
 
-  if (!src || failed) {
+  if (!src || failedSrc === src) {
     return (
       <div className={`flex aspect-video items-center justify-center bg-linear-to-br from-teal-600 to-slate-800 ${className}`}>
         <span className="text-4xl font-bold text-white/90">{initials(title)}</span>
@@ -30,7 +32,7 @@ function CourseThumbnail({ url, title, className = '' }) {
       src={src}
       alt={title}
       loading="lazy"
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
     />
   )
 }
