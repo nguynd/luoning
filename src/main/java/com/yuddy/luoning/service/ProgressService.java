@@ -68,6 +68,10 @@ public class ProgressService {
         // (nhan toc do phat toi da). Script gui "60" lien tuc -> gan nhu khong duoc cong them.
         // KHONG cong them "giay du phong" moi request: gui don dap 20 lan se duoc cong 20 lan du phong.
         // Xem toc do thuong (1x) da co du 2 lan khoang trong cho mang cham.
+        // LUU Y: chia so nguyen + luon doi updatedAt = now -> phan le bi mat moi lan.
+        // Frontend gui duoi ~500ms/lan (vd 400ms: 400*2/1000 = 0) thi KHONG BAO GIO duoc cong giay nao.
+        // Frontend phai gui theo nhip ~15 giay (cong don delta o client). Neu can gui day hon:
+        // chi doi updatedAt them dung phan thoi gian da tinh, khong doi thang toi now.
         Instant now = Instant.now();
         int delta = request.getWatchedDelta();
         if (progress.getUpdatedAt() != null) {

@@ -1,0 +1,583 @@
+# Ghi chú dự án Luoning
+
+Tài liệu ghi lại những điểm cần lưu ý khi phát triển, các câu hỏi ôn tập kèm đáp án, những phần đã đưa ra ngoài phạm vi, và các đánh đổi nên trình bày trong báo cáo.
+
+Cập nhật lần cuối: 19/11/2026.
+
+---
+
+## 1. Lưu ý kỹ thuật
+
+### 1.1. Quy trình làm việc
+- **Không chạy `./mvnw clean`** khi backend đang chạy ở cổng 8080, vì lệnh này xóa thư mục `target` mà bản đang chạy đang dùng. Muốn thử code mới thì chạy một bản tạm ở **cổng 8081**, thử xong thì tắt.
+- **Chạy `npm run build` trước khi commit frontend.** Lint (oxlint) **không bắt được** import sai đường dẫn hay biến chưa khai báo, còn build thì có.
+- Commit theo từng bước nhỏ, mỗi commit là một tính năng rõ ràng, để dễ quay lại khi có lỗi.
+- Kiểm tra file đã tồn tại chưa **trước khi tạo file mới**, tránh ghi đè mất code cũ (đã xảy ra với `utils/errors.js` và đã được khôi phục từ git).
+
+### 1.2. Database và JPA
+- **`ddl-auto: update` chỉ thêm, không bao giờ sửa hay xóa:**
+  - Không xóa cột hay ràng buộc unique cũ. Ví dụ ở bước 5.7b phải tự xóa unique `(enrollment_id, exam_type)` bằng SQL.
+  - **Không cập nhật CHECK constraint của enum.** Hibernate 6 tạo `CHECK (category IN (...))`. Thêm giá trị mới vào enum mà không sửa constraint thì mọi INSERT/UPDATE với giá trị mới đều bị 409. Constraint hiện có: `courses_category_check`, `courses_status_check`.
+  - Thêm cột `NOT NULL` vào bảng đã có dữ liệu thì **bắt buộc** có `@ColumnDefault`. Thiếu nó thì PostgreSQL từ chối thêm cột, Hibernate chỉ ghi cảnh báo, và app lỗi khi truy vấn bảng đó.
+  - Cách chuẩn trong dự án thật là dùng **Flyway** (hướng phát triển).
+- **Enum luôn dùng `EnumType.STRING`**, không dùng `ORDINAL`. Chèn một giá trị vào giữa enum sẽ làm dữ liệu cũ **sai nghĩa mà không báo lỗi gì**.
+- **Đổi tên hoặc xóa một giá trị enum** thì phải chuyển dữ liệu cũ trước. Nếu không, Hibernate lỗi khi đọc các dòng đó. Thứ tự: thêm giá trị mới → chuyển dữ liệu (SQL, trong một transaction) → xóa giá trị cũ.
+- **N+1 query:** dấu hiệu nhận biết là số câu SQL **tăng theo số dòng kết quả**. Cách sửa:
+  - `@EntityGraph(attributePaths = {...})`, có thể đi lồng nhau như `"course.instructor"`.
+  - Hoặc `@Query ... GROUP BY` với interface projection.
+
+  Số câu thừa **phụ thuộc vào dữ liệu**, nhờ bộ nhớ đệm cấp 1 (persistence context). Dữ liệu test thường chỉ có một giảng viên nên lỗi hay bị che.
+- **`open-in-view: false`:** truy cập quan hệ LAZY ngoài transaction sẽ gây `LazyInitializationException`, tức lỗi 500. Cần `@Transactional` hoặc `@EntityGraph`.
+- **`IN ()` rỗng không phải SQL hợp lệ.** Kiểm tra danh sách rỗng trước khi truy vấn (ví dụ `loadStats`).
+- **`map.get()` có thể trả `null`.** Gán sẵn giá trị mặc định (`CourseStats.EMPTY`) hoặc dùng `getOrDefault`.
+- **Phân trang bắt buộc có `ORDER BY`** ổn định (ví dụ `id DESC`). Không có thì một dòng có thể xuất hiện ở hai trang, hoặc không xuất hiện ở trang nào.
+- `@Transactional(readOnly = true)` cho API chỉ đọc: Hibernate bỏ qua bước dirty checking.
+- `@Modifying @Query("delete ...")` xóa nhiều dòng bằng **một câu SQL**, không tải từng dòng lên rồi xóa.
+
+### 1.3. Transaction
+- **Propagation mặc định là `REQUIRED`:** method gọi method thì chạy **chung một transaction**, lỗi ở đâu cũng rollback cả hai.
+- **`@Transactional` không có tác dụng khi:**
+  - Method là `private` (proxy là class con nên không override được).
+  - Gọi qua `this` trong cùng class (self-invocation, không đi qua proxy).
+- **Ném `RuntimeException` (kể cả `ApiException`) thì mọi thay đổi bị rollback.** Muốn vừa lưu vừa báo lỗi thì trả kết quả bình thường. Ví dụ: tách API `submit` riêng thay vì chấm bài rồi ném lỗi "hết giờ".
+- **Transaction không bao gồm ổ đĩa.** Ghi file xong mà commit DB thất bại thì file vẫn nằm trên ổ đĩa (file mồ côi, không phải mất file). Xóa file cũ phải để **sau khi commit** (`deleteAfterCommit`). Gọi API bên ngoài (ví dụ LiveKit `DeleteRoom`) cũng phải để `afterCommit`.
+- **Check-then-act** ("kiểm tra rồi mới làm") không an toàn khi có nhiều request đến cùng lúc. Lớp bảo vệ thật sự là **ràng buộc unique trong DB**. Vi phạm ràng buộc sinh ra `DataIntegrityViolationException`, và handler trả 409.
+
+### 1.4. Bảo mật
+- **401** nghĩa là chưa xưng danh (không có token, hoặc token sai). **403** nghĩa là đã xưng danh nhưng không có quyền.
+- **SecurityConfig áp dụng quy tắc đầu tiên khớp.** Quy tắc riêng phải đặt **trước** quy tắc chung. Ví dụ `GET/PUT .../progress` chỉ cho STUDENT phải đứng trước `GET /api/courses/**` (cho tất cả) và `PUT /api/courses/**` (chỉ giảng viên).
+- **API công khai mà controller gọi `CurrentUser.id(jwt)` thì khách gây NullPointerException, tức lỗi 500.** Lỗi 500 trong log thường là dấu hiệu của một lỗ hổng phân quyền. API công khai phải dùng `CurrentUser.idOrNull`.
+- **IDOR:** luôn kiểm tra tài nguyên con có thuộc tài nguyên cha trên URL không (`findByIdAndCourseId`) và người gọi có phải chủ sở hữu không (`findOwnedCourse`).
+- **Không tin dữ liệu do client tự khai.** `userId`, vai trò, tên người gửi chat đều lấy từ token phía server. Tiến độ xem video thì server tự kẹp giá trị và giới hạn theo thời gian thực.
+- **Không trả entity ra ngoài, luôn qua DTO.** Không để lộ `password` hay đáp án đúng (`correctAnswers`) trong JSON, vì học viên đọc được qua DevTools → Network.
+- **JWT là stateless:** không thu hồi được trước khi hết hạn. Tài khoản bị khóa được chặn bằng cách kiểm tra DB trong converter.
+- **Mỗi mục đích dùng một secret riêng** (JWT đăng nhập, token video, LiveKit). Lộ một secret thì không ảnh hưởng các phần khác.
+- **Token video là bearer token:** ai cầm link thì xem được trong 2 giờ. Đây là đánh đổi đã chấp nhận.
+- **User enumeration:** đăng nhập sai email hay sai mật khẩu đều trả **cùng một** thông báo.
+- **File upload:** kiểm tra **magic bytes** (JPEG `FF D8 FF`, PNG `89 PNG`, WEBP `RIFF....WEBP`), không tin đuôi file. **Không cho SVG** vì có thể chứa script (XSS).
+
+### 1.5. Bài thi
+- **Snapshot đề thi:** câu hỏi và đáp án được **sao chép** vào lượt thi lúc bắt đầu. Sửa hoặc xóa câu trong ngân hàng không ảnh hưởng bài đã thi. Mặt trái là sửa đáp án sai trong ngân hàng thì **điểm cũ không đổi**; muốn sửa điểm phải có tính năng chấm lại (hướng phát triển).
+- **Dùng `Double` (có thể null) cho điểm:** `null` là chưa thi, khác với 0 điểm.
+- `GRACE_SECONDS = 30` khi nộp bài: chấp nhận cho thêm khoảng 1% thời gian, đổi lại không ai mất bài vì mạng chậm.
+- Ngân hàng câu hỏi nên có **gấp 2–3 lần** số câu cần cho mỗi mức độ, để đề đa dạng khi làm lại.
+- `orElseGet(() -> ...)` chỉ tạo object khi cần. `orElse(new ...)` thì **luôn** tạo, kể cả khi đã có giá trị.
+
+### 1.6. Lớp học trực tuyến (LiveKit)
+- **Token LiveKit chỉ được kiểm tra lúc kết nối.** Muốn đá mọi người ra thì gọi `DeleteRoom`.
+- Kết thúc buổi học: cập nhật DB trước, rồi `afterCommit` mới gọi `DeleteRoom`, để DB và LiveKit không lệch nhau.
+- Buổi học quá giờ được tác vụ `@Scheduled` tự kết thúc. Thao tác này idempotent, nên chạy trùng ở 2 bản backend vẫn an toàn.
+- `canPublishData = false`: mọi tin chat bắt buộc đi qua Spring, để không giả mạo được giảng viên và không spam được.
+- **Muốn xem trên điện thoại**, cần làm đủ 4 việc:
+  1. Dùng `--node-ip` là IP LAN.
+  2. Thêm địa chỉ đó vào CORS.
+  3. Mở firewall cho cổng 7880, 7881, 7882/UDP.
+  4. Dùng **HTTPS** nếu cần bật camera hoặc mic.
+
+### 1.7. Frontend (React)
+- **Trạng thái tìm kiếm lưu trên URL** (`q`, `category`, `page`): F5, nút Back và gửi link đều giữ đúng.
+- Khi đổi bộ lọc hoặc từ khóa thì **xóa `page`** (về trang đầu).
+- Hàm `updateParams` tạo bản sao `new URLSearchParams(prev)` rồi mới sửa, không sửa thẳng state cũ.
+- **Cờ `ignore` trong effect** bỏ qua kết quả của request cũ về muộn (race condition).
+- **Mọi quyết định dựa trên state phải chắc state đó thuộc về URL hiện tại.** Ví dụ phải kiểm tra `course.id !== courseId`; thiếu nó thì `<Navigate>` đẩy người dùng về khóa cũ mãi.
+- **Không dùng `useEffect` để "đồng bộ state theo prop"** nếu tính ra được giá trị đó. Ví dụ dùng `failedSrc === src` thay vì reset `failed`.
+- `RequireRole` phải chờ `loading`: "chưa biết" khác với "chưa đăng nhập".
+- **Phân quyền ở frontend chỉ để hiển thị.** Backend mới là nơi chặn thật.
+- **Ảnh đầu trang dùng `loading="eager"`**, ảnh trong danh sách dùng `lazy`.
+- **Cache ảnh 1 năm** chỉ an toàn khi URL đổi theo nội dung (`?v=<tên file>`).
+- `sessionStorage` riêng cho từng tab, mất khi đóng tab; dùng để nhớ trang danh sách. `localStorage` dùng chung mọi tab và còn sau khi đóng trình duyệt; dùng cho cài đặt như chế độ sáng/tối. Luôn bọc `try/catch`.
+- **URL khóa học dạng `/courses/22-mang-may-tinh-co-ban`:** chỉ số ở đầu là thật. Slug sai hoặc cũ sẽ tự chuyển về URL đúng (`replace`). URL sai định dạng thì hiện trang 404.
+- `slugify`: `normalize('NFD')` tách dấu ra rồi xóa, riêng **"đ"/"Đ" phải đổi thủ công**.
+- **Lỗi 400/404 khi tải trang theo URL thì hiện trang 404.** 401 và 403 **không** phải 404 (bài học có thật, chỉ là chưa có quyền xem).
+- **Không lồng `<a>` trong `<a>`.** Thẻ khóa học đã là một link nên phần bên trong dùng `<p>`.
+- `key` trong danh sách phải **duy nhất**. Dùng chính nội dung làm key sẽ lỗi khi có hai mục trùng nhau.
+
+### 1.8. Tiến độ học
+- **Một dòng `lesson_progress` cho mỗi cặp (enrollment, bài).**
+  - Bài được tính là hoàn thành khi xem `≥ ceil(thời lượng × 0.9)`. Đã hoàn thành thì giữ nguyên.
+  - Bài không có thời lượng thì mở ra là tính hoàn thành.
+- **Client gửi `watchedDelta`** (số giây xem thêm), không gửi tổng. Server giới hạn:
+  - `@Max(60)`.
+  - Không vượt quá `thời gian thực đã trôi qua × 2` (cho phép xem tốc độ 2x).
+  - Kẹp trong khoảng `[0, thời lượng]`.
+- **Không cộng "giây dự phòng" cho mỗi request.** Gửi dồn dập 20 request sẽ được cộng 20 lần dự phòng.
+- **Frontend phải gửi theo nhịp khoảng 15 giây**, cộng dồn delta phía client. Gửi dưới khoảng 500ms một lần thì không bao giờ được cộng giây nào, vì chia số nguyên và `updatedAt` luôn bị dời tới `now`.
+- Lỗi khi lưu tiến độ **không hiện cho người dùng**, vì đây là việc chạy ngầm và lần gửi sau sẽ tự cập nhật lại.
+- **Phần trăm tính theo thời lượng:**
+  - Bài đã xong tính đủ 100% thời lượng của bài.
+  - Chưa xong hết thì tối đa 99%.
+  - Khóa không có thời lượng thì tính theo số bài.
+- **"Học tiếp":**
+  1. Bài gần nhất còn dở: mở bài đó, tua tới đúng giây đang xem.
+  2. Bài gần nhất đã xong: mở bài chưa xong **kế tiếp**, hết khóa thì vòng lại từ đầu.
+  3. Xong hết: không có bài để học tiếp.
+- **Xóa bài giảng** phải xóa tiến độ của bài đó trước, vì khóa ngoại sẽ chặn.
+
+### 1.9. Dữ liệu test
+- Giảng viên: `gv-test32@example.com` / `123456`, sở hữu các khóa 7–24, 26, 27, 31, 33, 44–49.
+- Học viên: `hv-test32b@example.com` / `123456` (đã đăng ký khóa 6, 11, 14, 22, 23, 24) và `hv-p1@example.com` / `123456` (khóa 22, đã xong 100%).
+- Khóa 22: bài 6 là bài xem thử, có video giả 2 KB; cần upload một file mp4 thật.
+- 29 khóa đang bán, đã gán lĩnh vực CNTT. Các khóa 44–49 chưa có bài giảng và ảnh bìa.
+
+---
+
+## 2. Câu hỏi ôn tập
+
+Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ chưa trả lời
+
+### Phần 1: Tài khoản, JWT, bảo mật
+
+**1. Đổi tên `.env` thành `.env.bak` rồi chạy app thì sao? Vì sao không báo "không tìm thấy file"?**
+- Bạn trả lời: `.env` là optional, khi deploy tùy vào hệ điều hành server.
+- Đáp án: `optional:` chỉ có nghĩa là thiếu file thì không lỗi. App **vẫn không chạy**, vì `${DB_PASSWORD}` không có giá trị ở nguồn nào: `Could not resolve placeholder 'DB_PASSWORD'`. Trên server, giá trị này lấy từ biến môi trường. ⚠️
+
+**2. Muốn token hết hạn sau 1 giờ thì sửa ở đâu?**
+- Bạn trả lời: sửa `expiration-minutes` thành 60.
+- Đáp án: đúng, chỉ sửa yaml, không phải sửa code. ✅
+
+**3. Hai user cùng mật khẩu `123456`, cột `password` có giống nhau không?**
+- Bạn trả lời: không, vì mỗi user có salt khác nhau.
+- Đáp án: đúng. BCrypt sinh salt ngẫu nhiên cho mỗi lần hash. ✅
+
+**4. Vì sao sai email và sai mật khẩu đều trả cùng một thông báo?**
+- Bạn trả lời: để hacker không biết email nào tồn tại rồi brute force vào email đó.
+- Đáp án: đúng, kiểu tấn công này gọi là **user enumeration**. Vẫn còn lộ qua API đăng ký (409 khi email trùng) và qua **timing attack** (BCrypt chỉ chạy khi email tồn tại). ✅
+
+**5. Hacker sửa `role` trong payload JWT thành ADMIN thì sao?**
+- Bạn trả lời: không sửa được, vì payload không khớp signature.
+- Đáp án: đúng. Hacker sửa được payload nhưng **không tạo được chữ ký mới**, vì không biết `JWT_SECRET`, nên server trả 401. ✅
+
+**6. Admin hạ quyền giảng viên xuống STUDENT, nhưng token cũ còn hạn 20 giờ. Họ có tạo được khóa học không?**
+- Bạn trả lời: có, vì stateless nên không thu hồi được token.
+- Đáp án: đúng. Đây là nhược điểm của JWT. Cách khác là session (stateful) hoặc refresh token. ✅
+
+**7. Học viên có token gọi `POST /api/courses` nhận 401 hay 403? Người không có token thì sao?**
+- Bạn trả lời: 403; không có token thì 401.
+- Đáp án: đúng. 401 là "bạn là ai?", 403 là "biết bạn rồi nhưng không được phép". ✅
+
+**8. Chuyển `.anyRequest().authenticated()` lên đầu danh sách luật thì API đăng ký thế nào?**
+- Bạn trả lời: API đăng ký không chạy?
+- Đáp án: đúng ý. Thực tế Spring Security mới **không cho app khởi động**: `Can't configure requestMatchers after anyRequest`. ⚠️
+
+**9. Ném `new RuntimeException("Không tìm thấy khóa học")` thay vì `ApiException.notFound` thì client nhận gì?**
+- Bạn trả lời: "Không tìm thấy khóa học", vì lỗi không được đẩy xuống ApiException.
+- Đáp án: client nhận **500**, không có message. Không handler nào bắt `RuntimeException` thường, và Spring Boot giấu message của lỗi bất ngờ. ❌
+
+**10. Học viên bị 403 khi gọi `POST /api/courses`, response có JSON `detail` không?**
+- Bạn trả lời: không.
+- Đáp án: đúng. Lỗi 403 sinh ra trong filter nên body rỗng. ✅
+
+**11. `register` và `createUser` đều có `@Transactional`. Có mấy transaction?**
+- Bạn trả lời: một (lý do: phân chia nhiệm vụ giữa hai service).
+- Đáp án: một, nhưng lý do là **propagation `REQUIRED`**: đã có transaction thì tham gia vào nó. ⚠️
+
+**12. Học viên gọi `POST /api/admin/instructors` bị chặn ở tầng nào, mã gì?**
+- Bạn trả lời: SecurityConfig, 403.
+- Đáp án: đúng, controller không được gọi tới. ✅
+
+**13. `deleteLesson` gọi `this.renumber()` (cũng có `@Transactional`). Annotation của `renumber` có tác dụng không?**
+- Bạn trả lời: có tác dụng, `renumber` lỗi thì rollback và bài không bị xóa.
+- Đáp án: annotation của `renumber` **không có tác dụng** vì gọi qua `this` (self-invocation). Code vẫn đúng, vì `renumber` chạy trong transaction của `deleteLesson`. ❌
+
+**14. `createUser` là `private` mà có `@Transactional` thì sao?**
+- Bạn trả lời: không có tác dụng vì AuthService không override được.
+- Đáp án: kết luận đúng, nhưng class override là **proxy do Spring sinh ra** (class con của `UserService`), không phải `AuthService`. Java không cho override method `private`. ⚠️
+
+**15. Ai thực thi `findByEmail` khi bạn không viết code?**
+- Bạn trả lời: proxy? thư viện có sẵn của Spring Boot?
+- Đáp án: **Spring Data JPA** sinh proxy cho interface lúc khởi động. Method `findBy...` được dịch từ tên method thành câu truy vấn. ⚠️
+
+**16. Bỏ `required = false` rồi gọi không có `?role=` thì sao, handler nào xử lý?**
+- Bạn trả lời: 400, do handler vừa viết.
+- Đáp án: 400 nhưng do handler **`MissingServletRequestParameterException`** (thiếu tham số). Handler mới bắt `MethodArgumentTypeMismatchException` (có gửi nhưng sai kiểu). ⚠️
+
+**17. Trả 100.000 user một lần thì gặp vấn đề gì?**
+- Bạn trả lời: quá tải, nên phân trang khoảng 200 dòng mỗi trang.
+- Đáp án: đúng, nhưng giao diện thường dùng 10–50 dòng mỗi trang, với `Pageable` và `Page<T>`. ✅
+
+**18. Trước khi có handler, `?role=abc` vẫn ra 400. Ai trả 400, và tự viết handler được gì?**
+- Bạn trả lời: Spring trả; handler cho biết rõ sai ở tham số nào.
+- Đáp án: đúng. Handler cho message rõ ràng và định dạng JSON thống nhất (ProblemDetail). ✅
+
+**19. Vì sao token cũ vẫn dùng được khi tài khoản đã bị khóa?**
+- Bạn trả lời: server không hỏi DB, chỉ kiểm tra token có hợp lệ không.
+- Đáp án: đúng. `JwtDecoder` chỉ kiểm tra chữ ký và `exp`, tính hoàn toàn trong bộ nhớ. ✅
+
+**20. Bỏ `@ColumnDefault("false")`, chỉ giữ `= false` thì sao?**
+- Bạn trả lời: tất cả user đang có sẽ bị khóa.
+- Đáp án: PostgreSQL **từ chối thêm cột** NOT NULL không có DEFAULT vào bảng có dữ liệu. Hibernate chỉ ghi cảnh báo, sau đó mọi truy vấn `users` lỗi. ❌
+
+**21. Vì sao kiểm tra tài khoản khóa ở converter, không ở `JwtDecoder`? Sau đó còn cần kiểm tra `isLocked` trong `login` không?**
+- Bạn trả lời: chưa biết.
+- Đáp án:
+  1. `JwtDecoder` là bean dùng chung, chỉ nên kiểm tra **token** (chữ ký, hạn, mục đích). Kiểm tra khóa cần **truy vấn DB theo user**, nên đặt ở converter, nơi biến token thành người dùng.
+  2. **Vẫn cần** kiểm tra trong `login`: converter chặn token cũ, còn `login` chặn việc **cấp token mới** cho tài khoản bị khóa.
+
+  ⏳
+
+### Phần 2: Khóa học, tìm kiếm, phân trang
+
+**22. Mặc định `status` trong DB và trong Java nên là gì?**
+- Bạn trả lời: DB để PUBLISHED, Java để DRAFT.
+- Đáp án: đúng. Khóa cũ giữ nguyên hành vi (đang bán), khóa mới tạo là nháp. ✅
+
+**23. Dùng `ORDINAL` rồi chèn `REVIEWING` vào giữa `DRAFT` và `PUBLISHED`?**
+- Bạn trả lời: PUBLISHED thành REVIEWING.
+- Đáp án: đúng, và tệ hơn: **ARCHIVED thành PUBLISHED**, khóa đã gỡ lại hiện lên. Không có báo lỗi nào. ✅
+
+**24. Quyền xem bài khi khóa ARCHIVED dựa vào `status` hay enrollment?**
+- Bạn trả lời: enrollment; `status` chỉ để hiện trên trang chủ.
+- Đáp án: đúng. `status` quyết định hiển thị và đăng ký mới. Xem bài dựa vào enrollment hoặc là chủ khóa. ✅
+
+**25. Đảo thứ tự điều kiện `(đã đăng ký || là chủ) && viewerId != null` thì khách xem khóa DRAFT thế nào?**
+- Bạn trả lời: không xem được.
+- Đáp án: vẫn 404, nhưng **tốn thêm một câu SQL thừa**, và dễ gây NullPointerException nếu ai đó viết `viewerId.equals(...)`. `&&` và `||` dừng sớm từ trái sang phải. ⚠️
+
+**26. Khóa chuyển ARCHIVED, "Khóa học của tôi" còn hiện khóa đó không?**
+- Bạn trả lời: có.
+- Đáp án: đúng. ✅
+
+**27. `size=12` thì `GET /api/courses` chạy bao nhiêu câu SQL?**
+- Bạn trả lời: 12 câu.
+- Đáp án: **2 + số giảng viên khác nhau** (tối đa 14), vì instructor là LAZY. Đây là **N+1**, sửa bằng `@EntityGraph`, còn 2 câu. ❌
+
+**28. Vì sao `ORDER BY id DESC` là bắt buộc khi phân trang?**
+- Bạn trả lời: khóa mới lên đầu; không sắp xếp thì nhảy loạn.
+- Đáp án: SQL không cam kết thứ tự. Không có `ORDER BY` thì một khóa có thể ở cả hai trang, hoặc không ở trang nào. ⚠️
+
+**29. Vì sao không thấy câu `count(*)`?**
+- Bạn trả lời: số lượng nhỏ hơn `size` nên không cần đếm.
+- Đáp án: đúng. Ở trang đầu mà chưa đầy trang thì Spring Data biết đó là toàn bộ. ✅
+
+**30. `getMyCourses` (cùng một giảng viên) có bị N+1 không?**
+- Bạn trả lời: không, không cần `@EntityGraph`.
+- Đáp án: đúng, chỉ 1 + 1 câu nhờ persistence context. ✅
+
+### Phần 3: Ngân hàng câu hỏi và bài thi
+
+**31. Câu một đáp án nhưng ghi `AB` thì nên tự sửa, bỏ qua hay báo lỗi?**
+- Bạn trả lời: báo lỗi, vì không biết A hay B đúng.
+- Đáp án: đúng. Báo lỗi rõ ràng (dòng mấy, sai gì) tốt hơn đoán mò. ✅
+
+**32. Vì sao lưu `correctAnswers` trong một trường? Cần cẩn thận gì?**
+- Bạn trả lời: chỉ cần che một trường thay vì 6.
+- Đáp án: đúng. Thêm nữa, chấm điểm chỉ cần so sánh chuỗi và khớp với file Excel. **Không bao giờ để đáp án lọt vào JSON gửi học viên**: dùng DTO riêng và chấm trên server. ✅
+
+**33. Để `RowError` bay ra ngoài vòng lặp thì giảng viên thấy mấy lỗi?**
+- Bạn trả lời: 1 lỗi, có thể phải upload 6 lần.
+- Đáp án: đúng. Đây là fail-fast so với collect-all; khi import nên gom hết lỗi. ✅
+
+**34. `catch (Exception e)` ở cuối `readRows` có nhược điểm gì?**
+- Bạn trả lời: không rõ.
+- Đáp án: **che giấu bug của chính code**. Một NullPointerException trong code bị báo thành "file Excel hỏng", nên giảng viên bị chỉ sai hướng còn lập trình viên không thấy lỗi. ⏳
+
+**35. Import lại `Q001` với loại khác thì DB lưu loại gì? Bài thi cũ có bị ảnh hưởng không?**
+- Bạn trả lời: loại cuối kỳ; bài giữa kỳ cũ không nên bị ảnh hưởng.
+- Đáp án: đúng. Đề đã sinh được lưu dạng **snapshot**. ✅
+
+**36. Quên rule `/api/courses/*/questions/**`, khách gọi `GET .../questions` nhận gì?**
+- Bạn trả lời: 401.
+- Đáp án: **500**. Rule `GET /api/courses/**` cho qua, `CurrentUser.id(null)` gây NullPointerException. Lớp bảo vệ chính phải là SecurityConfig. ❌
+
+**37. Giải thích IDOR.**
+- Bạn trả lời: id cha của mình nhưng sửa được id con không phải của mình; cần đề phòng ở phần học viên của khóa.
+- Đáp án: đúng ý. IDOR là truy cập tài nguyên bằng cách **đổi id trên URL** mà server không kiểm tra quyền sở hữu. ✅
+
+**38. Đề cần 5 câu mức 1, giảng viên xóa 3 câu. Server có chặn không? Còn `orElse` so với `orElseGet`?**
+- Bạn trả lời: chưa trả lời.
+- Đáp án:
+  1. Server **không chặn** việc xóa. Khi học viên bắt đầu thi, server phải báo lỗi rõ ràng "ngân hàng không đủ câu".
+  2. `orElse(x)` **luôn** tính `x` (tạo object thừa), còn `orElseGet` chỉ tạo khi rỗng.
+
+  ⏳
+
+**39. Dùng `double score` thì học viên chưa nộp có điểm bao nhiêu?**
+- Bạn trả lời: 0.
+- Đáp án: đúng, `0.0`. Giảng viên không phân biệt được "chưa thi" với "0 điểm", vì vậy dùng `Double`. ✅
+
+**40. F5 khi đang thi, server tạo lượt mới thì sao?**
+- Bạn trả lời: không vào thi được vì enrollment đã ghi là đã bắt đầu.
+- Đáp án: đúng hậu quả, nhưng chỗ chặn là unique trên **`exam_attempts`**. Cách xử lý: lượt đang làm dở thì **trả lại lượt đó**. ✅
+
+**41. Ngân hàng đúng 5 câu, đề cần 5 câu: hai học viên có cùng bộ câu và thứ tự không?**
+- Bạn trả lời: cùng bộ, khác thứ tự; nên chuẩn bị ngân hàng nhiều hơn.
+- Đáp án: đúng. Nên có gấp 2–3 lần số câu cần. ✅
+
+**42. Giảng viên xóa câu hỏi khi học viên đang thi?**
+- Bạn trả lời: không ảnh hưởng vì đã chụp lại.
+- Đáp án: đúng. `attempt_questions` không có khóa ngoại tới `questions`. ✅
+
+**43. Gọi `grade()` rồi `throw` thì điểm có được lưu không?**
+- Bạn trả lời: không, vì exception làm rollback.
+- Đáp án: đúng. Cách đúng là tách thành API `submit` trả kết quả bình thường. ✅
+
+**44. `GRACE_SECONDS = 30` có bị lợi dụng không?**
+- Bạn trả lời: có nhưng không đáng kể.
+- Đáp án: đúng. Chỉ khoảng 1% thời gian, và phải cố ý dùng Postman mới lợi dụng được. ✅
+
+**45. `getMyExams` là GET nhưng ghi DB, vì sao vẫn an toàn? Đóng đề khi đang làm thì sao?**
+- Bạn trả lời: chưa trả lời trực tiếp.
+- Đáp án:
+  1. Thao tác **idempotent**: gọi lần hai thì không có gì để chấm lại.
+  2. Học viên đang làm dở **vẫn vào lại được**, vì `startExam` trả lại lượt cũ trước khi kiểm tra `open`. Học viên chưa bắt đầu thì bị chặn.
+
+  ⏳
+
+**46. `ddl-auto` không xóa unique cũ thì bấm "Làm lại" sẽ ra sao?**
+- Bạn trả lời: kết quả làm lại không được lưu.
+- Đáp án: nặng hơn thế: **không bắt đầu làm lại được**. INSERT bị unique cũ từ chối và trả 409. ⚠️
+
+**47. Vừa cho làm lại vừa giữ unique chặn bấm trùng?**
+- Bạn trả lời: kiểm tra thời điểm bắt đầu, chưa hết hạn thì không cho lượt mới.
+- Đáp án: ý nghiệp vụ đúng nhưng kiểm tra bằng Java là **check-then-act**, không chặn được hai request đồng thời. Cách đúng là thêm cột số lần thi vào ràng buộc unique. ⚠️
+
+**48. Lần 1 được 8.0, lần 2 được 6.0: `midterm_score` là bao nhiêu? Xem kết quả thấy lần nào?**
+- Bạn trả lời: 8.0; thấy lần 2.
+- Đáp án: đúng (giữ điểm cao nhất, xem lượt mới nhất). ✅
+
+**49. Sửa đáp án sai trong ngân hàng, điểm đã nộp có đổi không?**
+- Bạn trả lời: không, vì đã chụp lại.
+- Đáp án: đúng. Mặt trái là đáp án sai cũng bị giữ, nên cần tính năng **chấm lại** (hướng phát triển). ✅
+
+**50. Làm lại không giới hạn thì `bestScore` còn phản ánh năng lực không?**
+- Bạn trả lời: không, giảng viên cần mở rộng ngân hàng.
+- Đáp án: đúng. Bảng điểm hiện thêm **số lần làm** để giảng viên đánh giá. ✅
+
+**51. Đếm lượt thi cho từng học viên (20 học viên) thì tốn bao nhiêu câu SQL?**
+- Bạn trả lời: khoảng 21 câu.
+- Đáp án: **khoảng 42 câu** (20 × 2 loại đề + 2), tức là 2N + 2, vẫn là N+1. ❌
+
+**52. Vì sao `gradeExpiredAttempts` không có `@Transactional` mà vẫn ghi được DB?**
+- Bạn trả lời: có `@Transactional` thì sẽ không lưu.
+- Đáp án: nghĩ ngược. Nó được gọi **từ bên trong** `getStudents`, vốn đã có `@Transactional`, nên chạy chung transaction đó và được commit khi `getStudents` kết thúc. ❌
+
+### Phần 4: Lớp học trực tuyến
+
+**53. `--node-ip 127.0.0.1` thì điện thoại xem được không? 50 người × 1,5 Mbps?**
+- Bạn trả lời: không, phải đổi sang IP LAN; 75 Mbps.
+- Đáp án: đúng. Còn cần CORS, firewall và HTTPS cho camera. ✅
+
+**54. Dùng chung `JWT_SECRET` cho LiveKit thì sao?**
+- Bạn trả lời: có thể đăng nhập được?
+- Đáp án: token LiveKit qua được bước kiểm tra chữ ký (gọi `/users/me` thì lỗi 500). Mối nguy thật là **lộ secret LiveKit** thì kẻ tấn công tự ký được token ADMIN. Mỗi mục đích một secret. ⚠️
+
+**55. Phòng cố định cho mỗi khóa, vào lúc nào cũng được thì sửa thế nào?**
+- Bạn trả lời: không cấp token trước giờ học.
+- Đáp án: đúng hướng: lên lịch buổi học, chỉ cấp token khi buổi học ở trạng thái `LIVE`. ✅
+
+**56. Giảng viên bấm End thì người đã ở trong phòng thế nào?**
+- Bạn trả lời: không bị đá ra; nên thu hồi token.
+- Đáp án: quan sát đúng, nhưng LiveKit chỉ kiểm tra token lúc kết nối, nên không thu hồi được. Phải gọi **`DeleteRoom`**. ⚠️
+
+**57. Vì sao `LiveSession` có `start()`/`end()` mà không có `setStatus`?**
+- Bạn trả lời: đang live mà status bị đặt thành end?
+- Đáp án: `setStatus` cho phép chuyển trạng thái **sai thứ tự** (ví dụ ENDED quay về LIVE, hay SCHEDULED nhảy thẳng sang ENDED mà không có `startedAt`). Method nghiệp vụ tự kiểm tra trạng thái hợp lệ và điền thời gian. ⚠️
+
+**58. Gọi `deleteRoom` ngay rồi transaction rollback thì sao?**
+- Bạn trả lời: LiveKit đã kết thúc nhưng DB vẫn LIVE; học viên vào được phòng trống, giảng viên thì không.
+- Đáp án: đúng ý chính. Thật ra **giảng viên cũng vào lại được**; giảng viên còn thấy lỗi 500, bấm lại thì lại lỗi. Vì vậy phải dùng `afterCommit`. ⚠️
+
+**59. Giảng viên quên bấm End?**
+- Bạn trả lời: giới hạn 3–4 tiếng.
+- Đáp án: nên dựa vào `durationMinutes` của chính buổi học cộng thêm một khoảng dự phòng, và dùng `@Scheduled` để tự kết thúc. ⚠️
+
+**60. Chạy 2 bản backend, `@Scheduled` chạy trùng có hỏng dữ liệu không?**
+- Bạn trả lời: không, `DeleteRoom` lần hai trả 404.
+- Đáp án: đúng, vì thao tác **idempotent**. Tác vụ không idempotent (ví dụ gửi email) thì cần khóa phân tán (ShedLock). ✅
+
+**61. Vì sao `findByStatus(LIVE)` rồi lọc bằng Java lại chấp nhận được?**
+- Bạn trả lời: không rõ.
+- Đáp án: số buổi `LIVE` cùng lúc **rất nhỏ và không tăng theo dữ liệu**, nên lọc trong Java không tốn kém. Ở bước 5.8 số học viên có thể rất lớn, nên phải để DB tính. ⏳
+
+**62. Quên đặt `canPublishData = false` thì sao?**
+- Bạn trả lời: học viên gửi tin không qua Spring, gây spam.
+- Đáp án: đúng, và tệ hơn: học viên **giả mạo được giảng viên** (`instructor: true`). ✅
+
+**63. Chống spam bằng "tin gần nhất" có lỗ hổng check-then-act không?**
+- Bạn trả lời: không; 10 request thì 10 tin, không nghiêm trọng.
+- Đáp án: **có, cùng lỗ hổng** (cả 10 đều thấy hợp lệ). Mức độ thấp hơn lượt thi, nên chấp nhận được. ⚠️
+
+### Phần 5: Frontend
+
+**64. Bỏ `if (loading)` trong `RequireRole`, F5 ở `/instructor` thì sao?**
+- Bạn trả lời: bị đẩy về login vì client không hỏi backend.
+- Đáp án: kết quả đúng, nhưng client **vẫn hỏi** (trong AuthContext). `RequireRole` chỉ **không chờ** câu trả lời. ⚠️
+
+**65. Học viên sửa `user.role` trong state React thì có tạo được khóa không?**
+- Bạn trả lời: không, vì họ không có token.
+- Đáp án: họ **có token**, nhưng token vẫn ghi `role: STUDENT`. Backend chỉ tin token, nên trả 403. ⚠️
+
+**66. Bỏ cờ `ignore` thì khi nào sai dữ liệu?**
+- Bạn trả lời: bấm trang nhanh, request trang 2 về muộn ghi đè trang 3.
+- Đáp án: đúng. Lỗi chỉ xảy ra khi request **về không theo thứ tự**, nên lúc có lúc không. ✅
+
+**67. Tìm kiếm mà giữ `page` cũ thì sao?**
+- Bạn trả lời: chỉ hiện kết quả trên trang 4.
+- Đáp án: 2 kết quả đều nằm ở trang 1, nên ở trang 4 sẽ thấy "Không tìm thấy", dù thật ra có kết quả. ⚠️
+
+**68. `@EntityGraph("course")` thiếu `course.instructor`: 4 khóa cùng một giảng viên thì mấy câu? Khác giảng viên?**
+- Bạn trả lời: 2 câu; 5 câu.
+- Đáp án: đúng. ✅
+
+**69. Bỏ `@Transactional` và `@EntityGraph` ở `getMyEnrollments`?**
+- Bạn trả lời: có thể lỗi 500.
+- Đáp án: **chắc chắn** lỗi 500 do `LazyInitializationException`. `getCourse().getId()` thì không lỗi, nhưng `getTitle()` thì có. ⚠️
+
+**70. Bỏ gán sẵn `CourseStats.EMPTY` thì sao?**
+- Bạn trả lời: lỗi 500.
+- Đáp án: `map.get()` trả `null` rồi gọi `.lessonCount()` trên null, gây NullPointerException. ⚠️
+
+**71. Vì sao cần `if (courseIds.isEmpty()) return`?**
+- Bạn trả lời: tránh truy vấn thừa khi không có kết quả.
+- Đáp án: đúng một nửa. Lý do chính là `IN ()` rỗng **không phải SQL hợp lệ**. ⚠️
+
+**72. Cache ảnh 1 năm mà URL không có `?v=` thì sao?**
+- Bạn trả lời: vẫn hiện ảnh cũ.
+- Đáp án: đúng. Ai từng xem sẽ thấy ảnh cũ tới 1 năm. ✅
+
+**73. Ghi file xong mà commit DB thất bại thì ổ đĩa còn gì?**
+- Bạn trả lời: ảnh bị mất vì rollback.
+- Đáp án: **ngược lại**. Transaction không bao gồm ổ đĩa, nên **file mới vẫn còn** (file mồ côi), không mất gì. Không nghiêm trọng; có thể dọn sau. ❌
+
+**74. State `failed` có tự reset khi URL ảnh đổi không?**
+- Bạn trả lời: không, cần reset khi URL đổi.
+- Đáp án: đúng, và bạn đã tìm ra lỗi thật. Cách sửa: nhớ **URL nào** bị lỗi (`failedSrc === src`). ✅
+
+**75. Vì sao `loading="lazy"` không làm chậm ảnh đầu trang?**
+- Bạn trả lời: ảnh trong vùng nhìn thấy vẫn tải ngay.
+- Đáp án: đúng. Ảnh chắc chắn hiện ngay (ảnh đầu trang chi tiết) thì dùng `eager`. ✅
+
+**76. Giữ rule `.authenticated()` cho bài học thì khách mở bài xem thử nhận gì?**
+- Bạn trả lời: 403, không tới LessonService.
+- Đáp án: **401** (khách không có token), và đúng là không tới service. ⚠️
+
+**77. A gửi link video cho B?**
+- Bạn trả lời: bài xem thử thì được, bài thường thì không nếu B chưa đăng ký.
+- Đáp án: **bài thường B cũng xem được trong 2 giờ**. Token video là bearer token, chỉ kiểm tra token chứ không kiểm tra người cầm. Đây là đánh đổi đã chấp nhận. ⚠️
+
+**78. `key={item}` mà có hai mục giống hệt nhau?**
+- Bạn trả lời: chưa trả lời.
+- Đáp án: React cảnh báo trùng key và có thể render sai khi danh sách thay đổi. Backend hiện chưa chặn mục trùng. Nên sửa ở **backend** (loại mục trùng trong `joinLines`), và frontend có thể dùng `key={index}` vì danh sách chỉ để hiển thị. ⏳
+
+**79. Vì sao đặt `<aside>` trước trong code rồi dùng `lg:order-2`?**
+- Bạn trả lời: chưa trả lời.
+- Đáp án: trình đọc màn hình và phím Tab đi theo **thứ tự trong code**, không theo thứ tự hiển thị. Trên điện thoại, thẻ giá và nút đăng ký đứng đầu là đúng thứ tự logic. Trên màn hình lớn chỉ đổi vị trí hiển thị. ⏳
+
+**80. Sao không dùng `navigate(-1)` cho nút "Tất cả khóa học"?**
+- Bạn trả lời: chưa trả lời.
+- Đáp án: người mở link từ Zalo **không có trang trước trong app**. `navigate(-1)` sẽ đưa họ ra khỏi trang web, về lại Zalo hoặc tab trống. ⏳
+
+**81. `localStorage` với hai tab ở trang 2 và trang 5?**
+- Bạn trả lời: dùng chung vùng lưu trữ nên ghi đè nhau.
+- Đáp án: đúng. Tab A sẽ bị đưa tới trang 5. ✅
+
+**82. Chèn `DATA` vào giữa enum `ORDINAL`?**
+- Bạn trả lời: thành DATA, không phải lỗi biên dịch nhưng hỏng dữ liệu.
+- Đáp án: đúng. Lỗi âm thầm, không exception nào được ném ra. ✅
+
+**83. Viết cứng danh sách lĩnh vực ở frontend?**
+- Bạn trả lời: phải sửa cả backend và frontend, quên thì hai bên lệch nhau.
+- Đáp án: đúng. Lấy danh sách qua API thì chỉ cần sửa `Category.java` (single source of truth). ✅
+
+**84. Đổi lĩnh vực thì vì sao xóa `page`? `new URLSearchParams(prev)` so với sửa thẳng `prev`?**
+- Bạn trả lời: chưa trả lời.
+- Đáp án:
+  1. Trang 3 của "Tất cả" có thể không tồn tại trong lĩnh vực mới. Đoạn code chuyển về trang cuối có cứu được, nhưng phải tốn **thêm một request** và màn hình nháy.
+  2. Tạo bản sao an toàn hơn. React so sánh state cũ và mới để quyết định render, nên sửa thẳng object cũ có thể làm React không nhận ra thay đổi hoặc làm lệch dữ liệu ở chỗ khác.
+
+  ⏳
+
+**85. Vì sao `slugify` phải đổi riêng "đ"?**
+- Bạn trả lời: NFD không tách "đ" thành d + dấu.
+- Đáp án: đúng. Bỏ dòng đó thì "Đường đi ngắn nhất" thành `uong-di-ngan-nhat`. ⚠️ (thiếu vế sau)
+
+**86. Bỏ điều kiện `course.id !== courseId` thì sao?**
+- Bạn trả lời: dùng dữ liệu cũ của khóa 22.
+- Đáp án: `<Navigate>` **đẩy về khóa 22 mãi**, không bao giờ vào được khóa 23. ⚠️
+
+### Phần 6: Tiến độ học
+
+**87. Hai tab cùng PUT tiến độ lần đầu?**
+- Bạn trả lời: request thứ hai vi phạm unique; người dùng có thể thấy lỗi.
+- Đáp án: đúng. Request đó bị 409, dữ liệu không hỏng, chỉ mất 15 giây xem. Frontend **không hiện** lỗi này. ✅
+
+**88. Vì sao gửi `watchedDelta`, không gửi tổng?**
+- Bạn trả lời: gửi tổng thì sửa được thành hàng nghìn giây.
+- Đáp án: đúng. Gửi tổng thì `@Max(60)` vô tác dụng. Delta còn được giới hạn theo thời gian thực đã trôi qua. ✅
+
+**89. Vì sao tính phần trăm theo thời lượng?**
+- Bạn trả lời: bài 60 phút + bài 30 phút, xong bài 1 thì 50% so với 66%.
+- Đáp án: đúng. ✅
+
+**90. Bỏ dở bài 2 rồi xem xong bài 3, "Học tiếp" nên mở bài nào?**
+- Bạn trả lời: bài 4 (theo mạch đang học).
+- Đáp án: hợp lý và giống Udemy; bài 2 vẫn không có dấu ✓. ✅
+
+**91. Frontend gửi mỗi 400ms thì được cộng bao nhiêu?**
+- Bạn trả lời: không cộng giây nào.
+- Đáp án: đúng. Sau 1 phút vẫn là 0, vì phần lẻ bị mất mỗi lần. Frontend phải gửi theo nhịp khoảng 15 giây. ✅
+
+---
+
+## 3. Hướng phát triển (ngoài phạm vi đồ án)
+
+**Tài khoản và bảo mật**
+- Refresh token, đăng xuất thu hồi token.
+- Sửa timing attack khi đăng nhập (chạy BCrypt với hash giả khi không có email).
+- Rate limit cho đăng nhập, đăng ký và chat.
+- Thông báo và email (nhắc lịch học, kết quả thi).
+
+**Khóa học**
+- Giỏ hàng, mã giảm giá.
+- Chia chương (section) cho bài giảng.
+- Tìm kiếm không dấu (`unaccent` của PostgreSQL), tìm kiếm full-text.
+- Giới thiệu giảng viên (bio), khóa học liên quan.
+- Chứng chỉ hoàn thành khóa học.
+- **Lĩnh vực:**
+  - Lĩnh vực con hoặc **tag** (một khóa có nhiều tag).
+  - Bảng danh mục để admin tự thêm, sửa, xóa.
+  - Hiện số khóa trên từng lĩnh vực.
+- **AI lọc và gợi ý khóa học** theo sở thích và lịch sử học.
+- **URL slug thuần** kiểu Udemy (`/course/mang-may-tinh-co-ban`): cột `slug` unique, giữ nguyên khi đổi tên.
+- **Video:**
+  - Nén ảnh bìa nhiều kích cỡ.
+  - Phát video theo đoạn (HLS) và DRM chống tải lậu.
+
+**Bài thi**
+- Chấm lại (regrade) khi giảng viên sửa đáp án sai.
+- Chống gian lận khi thi (theo dõi chuyển tab, giới hạn IP).
+
+**Lớp học trực tuyến**
+- Nhiều camera, phát bằng OBS, ghi hình buổi học.
+- Giơ tay phát biểu, cho học viên bật mic.
+- Khóa phân tán (ShedLock) cho tác vụ định kỳ khi chạy nhiều bản backend.
+
+**Tiến độ học**
+- Chống gian lận tiến độ hoàn toàn phía server (DRM, kiểm tra luồng video thật).
+- Cộng dồn phần lẻ thời gian khi client gửi tiến độ dày.
+
+**Hạ tầng**
+- **Flyway** để quản lý thay đổi schema (thay cho `ddl-auto: update`).
+- Ứng dụng di động.
+- Dọn file mồ côi định kỳ, tách `FileCleanupService` dùng chung.
+
+**Cắt bớt nếu chậm tiến độ** (theo thứ tự): tin nhắn riêng, rồi tài liệu PDF. **Không cắt** live và VNPay.
+
+---
+
+## 4. Đánh đổi nên trình bày trong báo cáo
+
+| Quyết định | Được | Mất |
+|---|---|---|
+| JWT stateless | nhanh, dễ mở rộng, dùng lại cho WebSocket | không thu hồi được token; phải kiểm tra tài khoản khóa bằng DB |
+| Token video dạng bearer (2 giờ) | thẻ `<video>` phát được, không cần header | ai có link thì xem được trong 2 giờ |
+| Snapshot đề thi | sửa ngân hàng không ảnh hưởng bài đã thi | đáp án sai cũng bị giữ, cần chấm lại |
+| `GRACE_SECONDS = 30` khi nộp bài | không ai mất bài vì mạng chậm | dùng Postman có thể thêm khoảng 1% thời gian |
+| Làm lại bài thi không giới hạn, giữ điểm cao nhất | học bằng cách làm lại | điểm không hẳn là năng lực thật; hiện thêm số lần làm |
+| Enum lưu `STRING` | thêm hoặc đổi thứ tự không hỏng dữ liệu | tốn vài byte; đổi tên phải chuyển dữ liệu và sửa CHECK constraint |
+| Lĩnh vực là enum cố định, một cấp | đơn giản, kiểm tra ngay khi biên dịch | admin không tự thêm được |
+| URL dạng id + slug | không cần DB, đổi tên không hỏng link | có số ở đầu URL |
+| Id bài học trên URL (không dùng số thứ tự) | link luôn đúng bài khi sắp xếp lại | URL kém "đẹp" |
+| Tiến độ chống gian lận phía client và giới hạn của server | đơn giản, chặn được script thông thường | không chống được người cố ý giả lập trình phát |
+| Ảnh cache 1 năm + `?v=` | tải nhanh, đổi ảnh vẫn cập nhật | mỗi lần đổi ảnh là một URL mới |
+| `ddl-auto: update` | nhanh khi phát triển | không xóa hoặc sửa ràng buộc; phải sửa DB bằng tay |
