@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import client from '../api/client'
 import ErrorAlert from '../components/ErrorAlert'
+import { useAuth } from '../context/AuthContext'
+import useLessonProgress from '../hooks/useLessonProgress'
 import { cardClass, mutedTextClass, primaryButtonClass } from '../styles'
 import { isNotFoundError } from '../utils/errors'
 import { parseIdParam } from '../utils/slug'
@@ -35,6 +37,13 @@ function LessonPage() {
       })
       .catch((err) => setError(err))
   }, [courseId, lessonId])
+
+  // Chi luu tien do cho HOC VIEN da dang ky (fullAccess). Giang vien/admin cung co fullAccess
+  // nhung khong co enrollment -> API tra 403, nen loc bang role.
+  // Hook phai goi TRUOC cac lenh return ben duoi (quy tac cua hook: moi lan render goi cung thu tu)
+  const { user } = useAuth()
+  const trackProgress = user?.role === 'STUDENT' && lesson?.id === Number(lessonId) && lesson.fullAccess
+  const { videoRef, handlers: progressHandlers, completedIds } = useLessonProgress(courseId, lessonId, trackProgress)
 
   // Bai/khoa khong ton tai, id sai kieu, bai khong thuoc khoa nay -> trang 404.
   // 401 (chua dang nhap) va 403 (chua dang ky) KHONG phai 404: bai co that, chi la chua duoc xem
@@ -85,7 +94,14 @@ function LessonPage() {
         <div className="mt-4 overflow-hidden rounded-lg bg-black">
           {lesson.videoUrl ? (
             // key giup trinh duyet tai lai video khi chuyen sang bai khac
-            <video key={lesson.id} className="aspect-video w-full" src={lesson.videoUrl} controls />
+            <video
+              key={lesson.id}
+              ref={videoRef}
+              className="aspect-video w-full"
+              src={lesson.videoUrl}
+              controls
+              {...progressHandlers}
+            />
           ) : (
             <p className="flex aspect-video items-center justify-center text-slate-300">Bài này chưa có video</p>
           )}
@@ -110,6 +126,10 @@ function LessonPage() {
             const label = (
               <>
                 <span>
+                  {/* Cot check co dinh: bai chua xong cung giu cho trong -> ten bai thang hang */}
+                  <span className="inline-block w-5 text-teal-700 dark:text-teal-400" aria-label={completedIds.has(item.id) ? 'Đã học xong' : undefined}>
+                    {completedIds.has(item.id) ? '✓' : ''}
+                  </span>
                   {item.orderIndex}. {item.title}
                   {!lesson.fullAccess && item.preview && item.id !== lesson.id && (
                     <span className="ml-2 rounded bg-teal-100 px-1.5 py-0.5 text-xs text-teal-800 dark:bg-teal-900 dark:text-teal-200">Xem thử</span>

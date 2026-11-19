@@ -3,10 +3,12 @@ import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import client from '../api/client'
 import CourseThumbnail from '../components/CourseThumbnail'
 import ErrorAlert from '../components/ErrorAlert'
+import ProgressBar from '../components/ProgressBar'
 import { useAuth } from '../context/AuthContext'
 import { cardClass, mutedTextClass, primaryButtonClass } from '../styles'
 import { lastCourseListUrl } from '../utils/courseListUrl'
 import { isNotFoundError } from '../utils/errors'
+import { learnAction } from '../utils/progress'
 import { courseUrl, parseIdParam } from '../utils/slug'
 import NotFoundPage from './NotFoundPage'
 import { formatDuration, formatPrice, formatTotalDuration } from '../utils/format'
@@ -54,7 +56,8 @@ function CourseDetailPage() {
   const { user, loading: authLoading } = useAuth()
   const [course, setCourse] = useState(null)
   const [lessons, setLessons] = useState([])
-  const [enrolled, setEnrolled] = useState(false)
+  // { courseId, data }: luu kem courseId -> chuyen sang khoa khac thi tien do cu tu het hieu luc
+  const [progressState, setProgressState] = useState(null)
   const [error, setError] = useState(null)
   const [enrollError, setEnrollError] = useState(null)
   const [enrolling, setEnrolling] = useState(false)
@@ -75,15 +78,22 @@ function CourseDetailPage() {
       .catch((err) => setError(err))
   }, [courseId])
 
-  // Chi hoc vien moi can biet minh da dang ky khoa nay chua
+  // Chi hoc vien moi co tien do. 1 API tra loi 2 cau hoi:
+  // 200 -> da dang ky + tien do; 403 -> chua dang ky (khong can tai ca danh sach /enrollments/me)
+  // CHI 403 moi la "chua dang ky". Loi mang/500 ma cung coi la chua dang ky -> hoc vien da dang ky
+  // thay nut "Dang ky hoc", bam vao bi 409 (cau 99 trong NOTES)
+  function loadProgress() {
+    return client.get(`/courses/${courseId}/progress`)
+      .then((response) => setProgressState({ courseId, data: response.data }))
+      .catch((err) => setProgressState({ courseId, data: null, failed: err.response?.status !== 403 }))
+  }
+
   useEffect(() => {
     if (user?.role !== 'STUDENT' || courseId === null) {
       return
     }
-    client.get('/enrollments/me')
-      .then((response) => {
-        setEnrolled(response.data.some((enrollment) => enrollment.courseId === courseId))
-      })
+    loadProgress()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadProgress chi dung courseId
   }, [user, courseId])
 
   async function handleEnroll() {
@@ -91,7 +101,7 @@ function CourseDetailPage() {
     setEnrolling(true)
     try {
       await client.post(`/courses/${courseId}/enroll`)
-      setEnrolled(true)
+      await loadProgress() // vua dang ky: tien do 0%, nut "Bat dau hoc"
     } catch (err) {
       setEnrollError(err)
     } finally {
@@ -125,6 +135,12 @@ function CourseDetailPage() {
   }
 
   const isOwner = user?.id === course.instructorId
+  const currentProgress = progressState?.courseId === courseId ? progressState : null
+  const progress = currentProgress?.data ?? null
+  const progressFailed = currentProgress?.failed === true
+  const enrolled = progress !== null
+  // Bai da xong -> dau check trong danh sach bai
+  const completedIds = new Set(progress?.lessons.filter((row) => row.completed).map((row) => row.lessonId))
   const canWatch = enrolled || isOwner
   const stats = course.stats
   const totalDuration = formatTotalDuration(stats?.totalDurationSeconds)
@@ -152,14 +168,33 @@ function CourseDetailPage() {
         </>
       )
     }
+    if (progressFailed) {
+      return (
+        <>
+          <p className="mb-3 text-red-700 dark:text-red-300">Không tải được trạng thái đăng ký.</p>
+          <button className={`w-full ${primaryButtonClass}`} type="button" onClick={loadProgress}>Thử lại</button>
+        </>
+      )
+    }
     if (enrolled) {
-      // P2 se doi thanh "Hoc tiep" (mo dung bai/giay dang hoc do)
-      return firstLesson ? (
-        <Link className={`block text-center ${primaryButtonClass}`} to={`${basePath}/lessons/${firstLesson.id}`}>
-          Vào học
-        </Link>
-      ) : (
-        <p className="font-semibold text-teal-700 dark:text-teal-400">Bạn đã đăng ký · khóa học sắp có bài</p>
+      const action = learnAction(basePath, { ...progress, resumeLessonId: progress.resume?.lessonId }, firstLesson?.id)
+      return (
+        <>
+          {progress.totalLessons > 0 && (
+            <div className="mb-4">
+              <ProgressBar percent={progress.percent} />
+              <p className={`mt-1.5 text-sm ${mutedTextClass}`}>
+                {progress.courseCompleted ? 'Đã hoàn thành khóa học ✓' : `${progress.percent}% hoàn thành`}
+                {' · '}{progress.completedLessons}/{progress.totalLessons} bài
+              </p>
+            </div>
+          )}
+          {action.to ? (
+            <Link className={`block text-center ${primaryButtonClass}`} to={action.to}>{action.label}</Link>
+          ) : (
+            <p className="font-semibold text-teal-700 dark:text-teal-400">Bạn đã đăng ký · khóa học sắp có bài</p>
+          )}
+        </>
       )
     }
     if (user.role !== 'STUDENT') {
@@ -261,6 +296,9 @@ function CourseDetailPage() {
                         lesson.title
                       )}
                       {!canWatch && lesson.preview && <span className={tagClass}>Xem thử</span>}
+                      {completedIds.has(lesson.id) && (
+                        <span className="ml-2 text-teal-700 dark:text-teal-400" title="Đã học xong">✓</span>
+                      )}
                     </span>
                     <span className={`whitespace-nowrap text-sm ${mutedTextClass}`}>
                       {open ? formatDuration(lesson.durationSeconds) : `🔒 ${formatDuration(lesson.durationSeconds)}`}

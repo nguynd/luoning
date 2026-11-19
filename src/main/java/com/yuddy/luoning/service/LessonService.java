@@ -111,7 +111,10 @@ public class LessonService {
         Lesson lesson = findLesson(courseId, lessonId);
 
         String oldFileName = lesson.getVideoFileName();
-        lesson.setVideoFileName(videoStorageService.store(file));
+        VideoStorageService.StoredVideo stored = videoStorageService.store(file);
+        lesson.setVideoFileName(stored.fileName());
+        // Thoi luong lay tu chinh file, ghi de so giang vien nhap (neu co)
+        lesson.setDurationSeconds(stored.durationSeconds());
 
         if (oldFileName != null) {
             videoStorageService.deleteAfterCommit(oldFileName); // upload lại thì xóa file cũ
@@ -126,7 +129,11 @@ public class LessonService {
 
         lesson.setTitle(request.getTitle());
         lesson.setVideoUrl(request.getVideoUrl());
-        lesson.setDurationSeconds(request.getDurationSeconds());
+        // Bai da upload video: thoi luong do server doc tu file, khong cho sua tay.
+        // Chi bai dung link ngoai (videoUrl, server khong doc duoc file) moi lay so giang vien nhap
+        if (lesson.getVideoFileName() == null) {
+            lesson.setDurationSeconds(request.getDurationSeconds());
+        }
         if (request.getPreview() != null) {
             lesson.setPreview(request.getPreview());
         }

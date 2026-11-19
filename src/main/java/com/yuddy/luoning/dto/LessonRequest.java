@@ -13,6 +13,7 @@ public class LessonRequest {
     @Size(max = 255)
     private String videoUrl;
 
+    // Chi dung cho bai co link ngoai (videoUrl). Bai upload mp4 -> server tu doc tu file, bo qua so nay
     @PositiveOrZero
     private Integer durationSeconds;
 

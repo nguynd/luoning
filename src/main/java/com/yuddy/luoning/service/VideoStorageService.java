@@ -13,16 +13,19 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.UUID;
 
 // Luu file video tren o dia cua server, ngoai thu muc cong khai
 @Service
 public class VideoStorageService {
 
-    private static final Map<String, String> ALLOWED_TYPES = Map.of(
-            "video/mp4", ".mp4",
-            "video/webm", ".webm");
+    // Chi nhan mp4: server tu doc duoc thoi luong (Mp4Duration). webm luu thoi luong kieu khac (EBML),
+    // video quay bang trinh duyet thuong con KHONG CO thoi luong -> bo, giang vien doi sang mp4
+    private static final String MP4 = "video/mp4";
+
+    // Ten file da luu + thoi luong doc tu chinh file
+    public record StoredVideo(String fileName, int durationSeconds) {
+    }
 
     private final Path videoDir;
 
@@ -35,23 +38,31 @@ public class VideoStorageService {
         }
     }
 
-    // Tra ve ten file da luu. Ten la UUID nen khong trung va khong doan duoc
-    public String store(MultipartFile file) {
+    // Ten file la UUID nen khong trung va khong doan duoc
+    public StoredVideo store(MultipartFile file) {
         if (file.isEmpty()) {
             throw ApiException.badRequest("File video rong");
         }
-        String extension = ALLOWED_TYPES.get(file.getContentType());
-        if (extension == null) {
-            throw ApiException.badRequest("Chi chap nhan video mp4 hoac webm");
+        if (!MP4.equals(file.getContentType())) {
+            throw ApiException.badRequest("Chi chap nhan video mp4");
         }
 
-        String fileName = UUID.randomUUID() + extension;
+        String fileName = UUID.randomUUID() + ".mp4";
+        Path target = videoDir.resolve(fileName);
+        Integer duration;
         try {
-            file.transferTo(videoDir.resolve(fileName));
+            file.transferTo(target);
+            // Content-Type do client tu khai -> doc that ben trong file: vua kiem tra la mp4, vua lay thoi luong
+            duration = Mp4Duration.readSeconds(target);
         } catch (IOException e) {
+            delete(fileName);
             throw new UncheckedIOException("Khong luu duoc file video", e);
         }
-        return fileName;
+        if (duration == null) {
+            delete(fileName); // file khong hop le thi khong de rac lai tren o dia
+            throw ApiException.badRequest("File khong phai video mp4 hop le hoac khong doc duoc thoi luong");
+        }
+        return new StoredVideo(fileName, duration);
     }
 
     public Resource load(String fileName) {

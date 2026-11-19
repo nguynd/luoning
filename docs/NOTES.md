@@ -104,6 +104,20 @@ Cập nhật lần cuối: 19/11/2026.
   - Hạn chế: kéo thanh video tới cuối là xong bài, nên % chỉ đo mức độ học viên đã đi qua bài.
 - **Thiết kế cũ (đã bỏ, các câu 88 và 91 nói về nó):** client gửi `watchedDelta`, server giới hạn theo thời gian thực × 2.
 - Lỗi khi lưu tiến độ **không hiện cho người dùng**, vì đây là việc chạy ngầm và lần gửi sau sẽ tự cập nhật lại.
+- **Lỗi gặp khi test ngày 20/11: xem hết video nhưng không có ✓.**
+  - Video thật dài 187 giây, nhưng `durationSeconds` nhập tay là 300. Mốc hoàn thành là 270, nên không bao giờ đạt.
+  - **Thời lượng không được để giảng viên nhập tay.** Đã sửa bằng cách B: server tự đọc thời lượng từ file mp4 khi upload (`Mp4Duration`).
+- **Server đọc thời lượng mp4 (`Mp4Duration`, có 10 unit test):**
+  - File mp4 là chuỗi các hộp (box), mỗi hộp gồm `[4 byte kích thước][4 byte tên][nội dung]`.
+  - Thời lượng nằm ở `moov` → `mvhd`, tính bằng `duration / timescale`.
+  - `moov` có thể nằm **ở cuối file** (sau `mdat`), nên phải nhảy qua `mdat` bằng `seek`, không đọc nội dung của nó.
+  - Kích thước hộp bằng `1` nghĩa là kích thước thật nằm trong 8 byte tiếp theo (file > 4 GB). Kích thước bằng `0` nghĩa là hộp kéo tới hết file. Kích thước nhỏ hơn header thì coi là file hỏng và dừng lại, nếu không sẽ **lặp vô hạn**.
+  - Java không có số nguyên không dấu, nên đọc `uint32` bằng `readInt() & 0xFFFFFFFFL`.
+  - Đọc được thời lượng cũng là **kiểm tra file có thật là mp4 không**, vì Content-Type do client tự khai. File không hợp lệ thì xóa ngay, trả 400.
+  - Bỏ hỗ trợ webm: thời lượng của webm lưu theo kiểu khác (EBML), và video webm quay bằng trình duyệt thường không có thời lượng.
+  - Bài đã upload video thì `PUT` gửi `durationSeconds` sẽ bị bỏ qua. Chỉ bài dùng link ngoài (`videoUrl`) mới nhận số nhập tay.
+  - Video thật đọc ra 188 giây, trong khi trình phát hiện 3:07, vì trình phát cắt bỏ phần lẻ còn server làm tròn.
+- **Lỗi gặp khi test: bài không có video vẫn gửi `positionSeconds: 0`** lúc rời trang, ghi đè vị trí đang xem dở. Sửa bằng `playedRef`: chỉ gửi sau khi đã có sự kiện `play` hoặc `seeked`. Không dựa vào `timeupdate`, vì một số trình duyệt bắn sự kiện này ngay khi tải video.
 - **Phần trăm tính theo thời lượng:**
   - Bài đã xong tính đủ 100% thời lượng của bài.
   - Chưa xong hết thì tối đa 99%.
@@ -527,6 +541,48 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Bạn trả lời: `totalLessons = 0` chỉ có thể là chưa có bài, còn khóa đã xong thì phải có bài.
 - Đáp án: đúng. Câu hỏi đặt sai: khóa đã xong có `totalLessons > 0` và `courseCompleted: true`, nên không giống khóa chưa có bài. Frontend dùng `totalLessons === 0` để hiện "Sắp có bài", `courseCompleted` để hiện "Đã hoàn thành", còn lại thì hiện "Học tiếp" và dùng `resumeLessonId`. ✅
 
+**94. Dùng `furthest = position` thay vì `max(cũ, position)`: xem tới 250, tua lùi về 10, thoát. Tiến độ là bao nhiêu?**
+- Bạn trả lời: giây 250.
+- Đáp án: 250 là kết quả của code **hiện tại** (dùng `max`). Câu hỏi là về bản **không có** `max`: tiến độ tụt về **10 giây (khoảng 3%)**. Học viên bị "phạt" vì xem lại, mà xem lại là hành vi học tốt. `max` giữ điểm xa nhất, còn `lastPositionSeconds` vẫn lưu 10 để mở lại đúng chỗ. ❌ (đọc nhầm đề)
+
+**95. Hội đồng hỏi "kéo thanh tới cuối là xong bài à?"**
+- Bạn trả lời: phụ thuộc ý thức người học. Đếm giây thật thì vẫn treo máy được, và gây bất tiện cho người đã có kiến thức nền.
+- Đáp án: đúng, lập luận tốt. Nên thêm ý: **tiến độ không phải là đánh giá**. Năng lực được đo bằng **bài thi giữa kỳ và cuối kỳ** (đề ngẫu nhiên từ ngân hàng câu hỏi). Tiến độ chỉ giúp học viên biết mình đang ở đâu. ✅
+
+**96. `positionRef` dùng `useState` thay vì `useRef`: xem video 10 phút thì trang render lại bao nhiêu lần?**
+- Bạn trả lời: 40 lần; thường không nhận ra vì render lại không có nghĩa là vẽ lại toàn bộ.
+- Đáp án: `timeupdate` chạy khoảng 4 lần/giây, nên 600 × 4 = **khoảng 2400 lần**. Đúng là không thấy nhấp nháy (React chỉ cập nhật phần DOM thay đổi), nhưng tốn CPU và pin. Lỗi nặng hơn: `send` phụ thuộc state nên bị tạo mới mỗi 250ms. Effect chứa `setInterval` (deps `[send]`) vì vậy bị hủy và tạo lại liên tục: **nhịp 15 giây không bao giờ chạy**, và hàm dọn dẹp gửi PUT mỗi lần (khoảng 4 request/giây). ⚠️
+- **Rút kinh nghiệm:** giá trị thay đổi liên tục mà không cần hiện lên giao diện thì dùng `useRef`.
+
+**97. Khi đóng tab, vì sao dùng `fetch` + `keepalive` thay vì axios?**
+- Bạn trả lời: trang đóng thì các request đang chờ bị hủy theo vòng đời trang. Axios không đảm bảo gửi xong, còn `keepalive` cho request sống tiếp sau khi trang unload, trong giới hạn trình duyệt hỗ trợ.
+- Đáp án: đúng. Bổ sung:
+  - Axios dựa trên XMLHttpRequest, không có tùy chọn keepalive.
+  - Giới hạn của `keepalive` là tổng body khoảng **64 KB**. Body của mình chỉ khoảng 25 byte.
+  - Phương án khác là `navigator.sendBeacon`, nhưng nó chỉ gửi POST và **không gắn được header `Authorization`**, nên không dùng được với JWT. ✅
+
+**98. Thứ tự kiểm tra trong `learnAction`: đổi `courseCompleted` lên trước, hoặc bỏ hẳn kiểm tra `totalLessons === 0`?**
+- Bạn trả lời: (chưa trả lời)
+- Đáp án: đổi thứ tự thì không sao, vì backend chỉ đặt `courseCompleted = true` khi khóa có bài. Bỏ hẳn kiểm tra `totalLessons === 0` thì khóa 0 bài rơi xuống nhánh "Bắt đầu học" với link `/lessons/undefined` (vì `resumeLessonId = null`), bấm vào sẽ ra trang 404. ⏳
+
+**99. Coi mọi lỗi của `GET /progress` là "chưa đăng ký": nếu bị lỗi mạng thì sao?**
+- Bạn trả lời: (chưa trả lời)
+- Đáp án: học viên đã đăng ký nhưng lại thấy nút "Đăng ký học". Bấm vào thì backend trả 409 (đã đăng ký rồi). Cách đúng là chỉ coi **403** là chưa đăng ký; lỗi khác thì hiện thông báo hoặc cho thử lại. ⏳
+
+**100. Vì sao không dùng `file.getBytes()` để tìm `mvhd`?**
+- Bạn trả lời: đọc cả file vào RAM; video 2 GB thì server phải giữ rất nhiều dữ liệu chỉ để lấy metadata.
+- Đáp án: đúng. Bổ sung:
+  - 10 người upload cùng lúc là khoảng 20 GB RAM, server sẽ bị `OutOfMemoryError`.
+  - Mảng `byte[]` của Java tối đa khoảng 2^31 phần tử, nên file lớn hơn 2 GB **không thể** đọc vào một mảng.
+  - `seek` chỉ đọc khoảng 100 byte, bất kể file to cỡ nào. ✅
+
+**101. File `.exe` đổi đuôi thành `.mp4`, gửi kèm Content-Type `video/mp4`: trước và sau bước này?**
+- Bạn trả lời: server phải kiểm tra nội dung thật theo cấu trúc box của ISO BMFF, không chỉ dựa vào tên file hay MIME type.
+- Đáp án: nguyên tắc đúng, nhưng chưa trả lời ý "trước và sau".
+  - **Trước:** server chỉ xem Content-Type, nên file `.exe` được **lưu lại**, gắn vào bài học, và được phát với kiểu `video/mp4`. Trình phát báo lỗi, còn file rác vẫn nằm trên ổ đĩa.
+  - **Sau:** file không bắt đầu bằng hộp `ftyp` nên `readSeconds` trả `null`. Server xóa file và trả 400, bài học không bị đổi gì.
+  - Giới hạn: đây chỉ là kiểm tra **cấu trúc**. Một file có `ftyp` và `moov` hợp lệ vẫn có thể chứa rác trong `mdat`. Như vậy vẫn chấp nhận được, vì file chỉ được trả về dưới dạng video, server không bao giờ chạy nó. ⚠️
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)
@@ -588,6 +644,7 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 | Lĩnh vực là enum cố định, một cấp | đơn giản, kiểm tra ngay khi biên dịch | admin không tự thêm được |
 | URL dạng id + slug | không cần DB, đổi tên không hỏng link | có số ở đầu URL |
 | Id bài học trên URL (không dùng số thứ tự) | link luôn đúng bài khi sắp xếp lại | URL kém "đẹp" |
+| Server tự đọc thời lượng mp4, không dùng ffmpeg | thời lượng luôn khớp file thật; kiểm tra luôn file có phải mp4; không cần cài thêm gì | chỉ hỗ trợ mp4, không chuyển đổi định dạng hoặc nén video |
 | Tiến độ tính theo điểm xa nhất đã tới (tua cũng tính) | học viên đã biết nội dung không phải xem lại; code đơn giản | kéo thanh tới cuối là xong bài; % không chứng minh học viên đã xem thật |
 | Ảnh cache 1 năm + `?v=` | tải nhanh, đổi ảnh vẫn cập nhật | mỗi lần đổi ảnh là một URL mới |
 | `ddl-auto: update` | nhanh khi phát triển | không xóa hoặc sửa ràng buộc; phải sửa DB bằng tay |
