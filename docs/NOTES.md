@@ -96,12 +96,13 @@ Cập nhật lần cuối: 19/11/2026.
 - **Một dòng `lesson_progress` cho mỗi cặp (enrollment, bài).**
   - Bài được tính là hoàn thành khi xem `≥ ceil(thời lượng × 0.9)`. Đã hoàn thành thì giữ nguyên.
   - Bài không có thời lượng thì mở ra là tính hoàn thành.
-- **Client gửi `watchedDelta`** (số giây xem thêm), không gửi tổng. Server giới hạn:
-  - `@Max(60)`.
-  - Không vượt quá `thời gian thực đã trôi qua × 2` (cho phép xem tốc độ 2x).
-  - Kẹp trong khoảng `[0, thời lượng]`.
-- **Không cộng "giây dự phòng" cho mỗi request.** Gửi dồn dập 20 request sẽ được cộng 20 lần dự phòng.
-- **Frontend phải gửi theo nhịp khoảng 15 giây**, cộng dồn delta phía client. Gửi dưới khoảng 500ms một lần thì không bao giờ được cộng giây nào, vì chia số nguyên và `updatedAt` luôn bị dời tới `now`.
+- **Đổi thiết kế ngày 19/11: tua cũng tính là tiến độ**, giống nhiều nền tảng. Học viên đã biết nội dung thì tua qua.
+  - Client chỉ gửi `{ positionSeconds }`.
+  - Server lưu `watchedSeconds = max(cũ, position)`, tức điểm xa nhất đã tới. Tua lùi để xem lại không làm giảm tiến độ.
+  - Vị trí được kẹp về tối đa bằng thời lượng bài.
+  - Giữ tên cột `watched_seconds`. Nếu đổi tên, `ddl-auto` sẽ tạo cột mới, còn cột cũ NOT NULL sẽ làm INSERT lỗi.
+  - Hạn chế: kéo thanh video tới cuối là xong bài, nên % chỉ đo mức độ học viên đã đi qua bài.
+- **Thiết kế cũ (đã bỏ, các câu 88 và 91 nói về nó):** client gửi `watchedDelta`, server giới hạn theo thời gian thực × 2.
 - Lỗi khi lưu tiến độ **không hiện cho người dùng**, vì đây là việc chạy ngầm và lần gửi sau sẽ tự cập nhật lại.
 - **Phần trăm tính theo thời lượng:**
   - Bài đã xong tính đủ 100% thời lượng của bài.
@@ -517,6 +518,15 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Bạn trả lời: không cộng giây nào.
 - Đáp án: đúng. Sau 1 phút vẫn là 0, vì phần lẻ bị mất mỗi lần. Frontend phải gửi theo nhịp khoảng 15 giây. ✅
 
+**92. Gọi `getCourseProgress` cho từng khóa trong vòng lặp, 10 khóa tốn bao nhiêu câu SQL?**
+- Bạn trả lời: 11 câu, lỗi N+1.
+- Đáp án: tên lỗi đúng. Số câu là khoảng **31**: 1 câu lấy enrollment, cộng 10 × 3 câu, vì mỗi lần gọi có 3 câu (tìm enrollment, lấy bài, lấy tiến độ). Gọi là "N+1" nhưng thực tế có thể là 2N+1 hoặc 3N+1. Bản gộp batch luôn là 4 câu. ⚠️
+- **Rút kinh nghiệm:** khi đếm query, mở hàm được gọi và đếm từng câu repository trong đó, không mặc định mỗi lần gọi chỉ có 1 câu.
+
+**93. Phân biệt "khóa chưa có bài" với "đã xong khóa"?**
+- Bạn trả lời: `totalLessons = 0` chỉ có thể là chưa có bài, còn khóa đã xong thì phải có bài.
+- Đáp án: đúng. Câu hỏi đặt sai: khóa đã xong có `totalLessons > 0` và `courseCompleted: true`, nên không giống khóa chưa có bài. Frontend dùng `totalLessons === 0` để hiện "Sắp có bài", `courseCompleted` để hiện "Đã hoàn thành", còn lại thì hiện "Học tiếp" và dùng `resumeLessonId`. ✅
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)
@@ -578,6 +588,6 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 | Lĩnh vực là enum cố định, một cấp | đơn giản, kiểm tra ngay khi biên dịch | admin không tự thêm được |
 | URL dạng id + slug | không cần DB, đổi tên không hỏng link | có số ở đầu URL |
 | Id bài học trên URL (không dùng số thứ tự) | link luôn đúng bài khi sắp xếp lại | URL kém "đẹp" |
-| Tiến độ chống gian lận phía client và giới hạn của server | đơn giản, chặn được script thông thường | không chống được người cố ý giả lập trình phát |
+| Tiến độ tính theo điểm xa nhất đã tới (tua cũng tính) | học viên đã biết nội dung không phải xem lại; code đơn giản | kéo thanh tới cuối là xong bài; % không chứng minh học viên đã xem thật |
 | Ảnh cache 1 năm + `?v=` | tải nhanh, đổi ảnh vẫn cập nhật | mỗi lần đổi ảnh là một URL mới |
 | `ddl-auto: update` | nhanh khi phát triển | không xóa hoặc sửa ràng buộc; phải sửa DB bằng tay |

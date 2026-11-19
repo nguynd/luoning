@@ -13,6 +13,9 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
 
     List<Lesson> findByCourseIdOrderByOrderIndexAsc(Long courseId);
 
+    // Bai cua NHIEU khoa trong 1 cau SQL (trang "Khoa hoc cua toi"), van theo thu tu bai
+    List<Lesson> findByCourseIdInOrderByOrderIndexAsc(Collection<Long> courseIds);
+
     Optional<Lesson> findTopByCourseIdOrderByOrderIndexDesc(Long courseId);
 
     Optional<Lesson> findByIdAndCourseId(Long id, Long courseId);

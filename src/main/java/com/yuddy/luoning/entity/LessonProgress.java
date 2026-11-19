@@ -37,7 +37,8 @@ public class LessonProgress {
     @Column(nullable = false)
     private int lastPositionSeconds;
 
-    // Tong so giay THUC SU da xem (khong tinh doan tua qua), toi da = thoi luong bai
+    // "Diem xa nhat da toi" trong video (tua toi cung tinh), toi da = thoi luong bai.
+    // Giu ten cot watched_seconds: doi ten cot thi ddl-auto tao cot moi, cot cu NOT NULL lam INSERT loi
     @Column(nullable = false)
     private int watchedSeconds;
 

@@ -4,14 +4,19 @@ import com.yuddy.luoning.dto.EnrollmentResponse;
 import com.yuddy.luoning.entity.Course;
 import com.yuddy.luoning.entity.CourseStatus;
 import com.yuddy.luoning.entity.Enrollment;
+import com.yuddy.luoning.entity.Lesson;
+import com.yuddy.luoning.entity.LessonProgress;
 import com.yuddy.luoning.entity.User;
 import com.yuddy.luoning.exception.ApiException;
 import com.yuddy.luoning.repository.EnrollmentRepository;
+import com.yuddy.luoning.repository.LessonProgressRepository;
+import com.yuddy.luoning.repository.LessonRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class EnrollmentService {
@@ -19,13 +24,19 @@ public class EnrollmentService {
     private final EnrollmentRepository enrollmentRepository;
     private final CourseService courseService;
     private final UserService userService;
+    private final LessonRepository lessonRepository;
+    private final LessonProgressRepository progressRepository;
 
     public EnrollmentService(EnrollmentRepository enrollmentRepository,
             CourseService courseService,
-            UserService userService) {
+            UserService userService,
+            LessonRepository lessonRepository,
+            LessonProgressRepository progressRepository) {
         this.enrollmentRepository = enrollmentRepository;
         this.courseService = courseService;
         this.userService = userService;
+        this.lessonRepository = lessonRepository;
+        this.progressRepository = progressRepository;
     }
 
     @Transactional
@@ -49,11 +60,30 @@ public class EnrollmentService {
 
     @Transactional(readOnly = true)
     public List<EnrollmentResponse> getMyEnrollments(Long userId) {
-        List<EnrollmentResponse> result = new ArrayList<>();
-        for (Enrollment enrollment : enrollmentRepository.findByUserIdOrderByEnrolledAtDesc(userId)) {
-            result.add(new EnrollmentResponse(enrollment));
+        List<Enrollment> enrollments = enrollmentRepository.findByUserIdOrderByEnrolledAtDesc(userId);
+        if (enrollments.isEmpty()) {
+            return List.of(); // "in ()" rong: khong can hoi DB
         }
-        return result;
+
+        // Tong cong 3 cau SQL du hoc vien co 3 hay 30 khoa:
+        // 1. enrollment + course + giang vien, 2. bai cua moi khoa, 3. tien do cua moi enrollment
+        List<Long> courseIds = enrollments.stream().map(e -> e.getCourse().getId()).toList();
+        List<Long> enrollmentIds = enrollments.stream().map(Enrollment::getId).toList();
+
+        // groupingBy giu thu tu xuat hien -> bai trong moi khoa van theo orderIndex
+        Map<Long, List<Lesson>> lessonsByCourse = lessonRepository.findByCourseIdInOrderByOrderIndexAsc(courseIds)
+                .stream()
+                .collect(Collectors.groupingBy(lesson -> lesson.getCourse().getId()));
+        Map<Long, List<LessonProgress>> rowsByEnrollment = progressRepository.findByEnrollmentIdIn(enrollmentIds)
+                .stream()
+                .collect(Collectors.groupingBy(row -> row.getEnrollment().getId()));
+
+        // Dung lai ProgressCalculator (P1b) -> % va "hoc tiep" giong het trang bai hoc
+        return enrollments.stream()
+                .map(enrollment -> new EnrollmentResponse(enrollment, ProgressCalculator.calculate(
+                        lessonsByCourse.getOrDefault(enrollment.getCourse().getId(), List.of()),
+                        rowsByEnrollment.getOrDefault(enrollment.getId(), List.of()))))
+                .toList();
     }
 
     public boolean isEnrolled(Long userId, Long courseId) {

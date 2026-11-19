@@ -13,7 +13,6 @@ import com.yuddy.luoning.repository.LessonRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -22,9 +21,6 @@ public class ProgressService {
 
     // Xem >= 90% thoi luong -> tinh la hoan thanh (bo qua phan credit/gioi thieu cuoi video)
     private static final double COMPLETE_RATIO = 0.9;
-
-    // Hoc vien xem toc do 2x: 15 giay that = 30 giay video -> van phai duoc cong du
-    private static final int MAX_PLAYBACK_RATE = 2;
 
     private final LessonProgressRepository progressRepository;
     private final EnrollmentRepository enrollmentRepository;
@@ -64,35 +60,23 @@ public class ProgressService {
         Integer duration = lesson.getDurationSeconds();
         boolean hasDuration = duration != null && duration > 0;
 
-        // Khong tin so lieu tu client: so giay xem them khong the nhieu hon thoi gian that da troi qua
-        // (nhan toc do phat toi da). Script gui "60" lien tuc -> gan nhu khong duoc cong them.
-        // KHONG cong them "giay du phong" moi request: gui don dap 20 lan se duoc cong 20 lan du phong.
-        // Xem toc do thuong (1x) da co du 2 lan khoang trong cho mang cham.
-        // LUU Y: chia so nguyen + luon doi updatedAt = now -> phan le bi mat moi lan.
-        // Frontend gui duoi ~500ms/lan (vd 400ms: 400*2/1000 = 0) thi KHONG BAO GIO duoc cong giay nao.
-        // Frontend phai gui theo nhip ~15 giay (cong don delta o client). Neu can gui day hon:
-        // chi doi updatedAt them dung phan thoi gian da tinh, khong doi thang toi now.
-        Instant now = Instant.now();
-        int delta = request.getWatchedDelta();
-        if (progress.getUpdatedAt() != null) {
-            long elapsedMillis = Duration.between(progress.getUpdatedAt(), now).toMillis();
-            delta = (int) Math.min(delta, elapsedMillis * MAX_PLAYBACK_RATE / 1000);
-        }
-        // Lan dau (chua co updatedAt): chi gioi han boi @Max(60) trong ProgressRequest
-
-        // Kep trong [0, thoi luong]
+        // Quyet dinh thiet ke: TUA CUNG TINH LA TIEN DO (hoc vien da biet noi dung thi tua qua).
+        // watchedSeconds = "diem xa nhat da toi" (khong phai so giay xem that).
+        // Tua lui de xem lai -> khong lam giam tien do (lay max). Tua toi cuoi -> hoan thanh.
+        // Han che (ghi vao bao cao): keo thanh toi cuoi la xong bai -> % chi do muc do da mo bai.
         int position = request.getPositionSeconds();
-        int watched = progress.getWatchedSeconds() + delta;
         if (hasDuration) {
-            position = Math.min(position, duration);
-            watched = Math.min(watched, duration);
+            position = Math.min(position, duration); // client gui 99999 -> kep ve thoi luong
         }
-        progress.setLastPositionSeconds(position);
-        progress.setWatchedSeconds(watched);
-        progress.setUpdatedAt(now);
+        int furthest = Math.max(progress.getWatchedSeconds(), position);
 
-        // Bai khong co thoi luong (chua nhap) -> khong tinh duoc 90%, mo ra xem la tinh hoan thanh
-        if (!hasDuration || watched >= Math.ceil(duration * COMPLETE_RATIO)) {
+        progress.setLastPositionSeconds(position);
+        progress.setWatchedSeconds(furthest);
+        progress.setUpdatedAt(Instant.now()); // dung cho "hoc tiep" (bai mo gan nhat)
+
+        // Toi >= 90% thoi luong -> hoan thanh (bo qua credit cuoi video). Da hoan thanh thi giu nguyen.
+        // Bai khong co thoi luong (chua nhap) -> mo ra xem la tinh hoan thanh
+        if (!hasDuration || furthest >= Math.ceil(duration * COMPLETE_RATIO)) {
             progress.markCompleted();
         }
 
