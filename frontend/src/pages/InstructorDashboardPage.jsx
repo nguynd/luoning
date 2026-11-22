@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import client from '../api/client'
+import useCategories from '../hooks/useCategories'
+import { STATUS_LABELS, statusBadgeClass } from '../utils/courseStatus'
 import { formatPrice } from '../utils/format'
 import { courseUrl } from '../utils/slug'
 
@@ -8,7 +10,8 @@ const cardClass = 'rounded-lg border border-slate-200 bg-white p-6 dark:border-s
 const inputClass = 'mt-1.5 block w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 font-normal focus:border-teal-700 focus:outline-none dark:border-slate-700 dark:bg-slate-900'
 const errorClass = 'mb-4 rounded-lg bg-red-50 p-4 text-red-700 dark:bg-red-950 dark:text-red-300'
 
-const emptyForm = { title: '', description: '', price: 0 }
+// Tao nhanh chi can ten, linh vuc, gia. Mo ta va cac phan khac sua o trang chi tiet ngay sau do
+const emptyForm = { title: '', category: 'OTHER', price: 0 }
 
 function InstructorDashboardPage() {
   const [courses, setCourses] = useState([])
@@ -16,6 +19,8 @@ function InstructorDashboardPage() {
   const [form, setForm] = useState(emptyForm)
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const categories = useCategories()
+  const navigate = useNavigate()
 
   useEffect(() => {
     client.get('/instructor/courses')
@@ -33,13 +38,11 @@ function InstructorDashboardPage() {
     setSubmitting(true)
     try {
       const response = await client.post('/courses', { ...form, price: Number(form.price) })
-      // Them khoa hoc moi len dau danh sach, khong can tai lai trang
-      setCourses([response.data, ...courses])
-      setForm(emptyForm)
+      // Tao xong -> sang trang sua de nhap tiep mo ta, anh bia, bai giang (giong Udemy)
+      navigate(`/instructor/courses/${response.data.id}`)
     } catch (err) {
       setFormError(err.response?.data?.detail ?? 'Không tạo được khóa học')
-    } finally {
-      setSubmitting(false)
+      setSubmitting(false) // chi tat khi loi: thanh cong thi trang nay da bi go, set state la thua
     }
   }
 
@@ -58,12 +61,15 @@ function InstructorDashboardPage() {
           {courses.map((course) => (
             <li key={course.id} className={cardClass}>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <Link
-                  className="font-semibold wrap-anywhere hover:text-teal-700 dark:hover:text-teal-400"
-                  to={`/instructor/courses/${course.id}`}
-                >
-                  {course.title}
-                </Link>
+                <div className="flex min-w-0 items-center gap-3">
+                  <Link
+                    className="font-semibold wrap-anywhere hover:text-teal-700 dark:hover:text-teal-400"
+                    to={`/instructor/courses/${course.id}`}
+                  >
+                    {course.title}
+                  </Link>
+                  <span className={statusBadgeClass(course.status)}>{STATUS_LABELS[course.status]}</span>
+                </div>
 
                 <div className="flex flex-wrap items-center gap-4">
                   <span className="whitespace-nowrap text-slate-600 dark:text-slate-400">
@@ -94,8 +100,12 @@ function InstructorDashboardPage() {
         </label>
 
         <label className="mb-4 block text-sm font-semibold">
-          Mô tả
-          <textarea className={inputClass} name="description" rows={4} value={form.description} onChange={handleChange} maxLength={2000} />
+          Lĩnh vực
+          <select className={inputClass} name="category" value={form.category} onChange={handleChange}>
+            {categories.map((item) => (
+              <option key={item.code} value={item.code}>{item.label}</option>
+            ))}
+          </select>
         </label>
 
         <label className="mb-4 block text-sm font-semibold">

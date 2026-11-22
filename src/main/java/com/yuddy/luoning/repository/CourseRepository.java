@@ -23,4 +23,8 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
     @EntityGraph(attributePaths = "instructor")
     Page<Course> findByStatusAndCategoryAndTitleContainingIgnoreCase(
             CourseStatus status, Category category, String keyword, Pageable pageable);
+
+    // Hang cho duyet cua admin: gui truoc hien truoc
+    @EntityGraph(attributePaths = "instructor")
+    Page<Course> findByStatusOrderBySubmittedAtAsc(CourseStatus status, Pageable pageable);
 }

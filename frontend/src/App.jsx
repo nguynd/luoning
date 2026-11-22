@@ -2,7 +2,9 @@ import { Route, Routes } from 'react-router-dom'
 import Header from './components/Header'
 import RequireRole from './components/RequireRole'
 import CourseDetailPage from './pages/CourseDetailPage'
+import AdminReviewPage from './pages/AdminReviewPage'
 import CourseListPage from './pages/CourseListPage'
+import InstructorCourseEditPage from './pages/InstructorCourseEditPage'
 import InstructorDashboardPage from './pages/InstructorDashboardPage'
 import LessonPage from './pages/LessonPage'
 import LoginPage from './pages/LoginPage'
@@ -31,6 +33,11 @@ function App() {
         {/* Chi giang vien (va admin) */}
         <Route element={<RequireRole roles={['INSTRUCTOR', 'ADMIN']} />}>
           <Route path="/instructor" element={<InstructorDashboardPage />} />
+          <Route path="/instructor/courses/:courseId" element={<InstructorCourseEditPage />} />
+        </Route>
+
+        <Route element={<RequireRole roles={['ADMIN']} />}>
+          <Route path="/admin/reviews" element={<AdminReviewPage />} />
         </Route>
 
         {/* Khong khop route nao o tren */}

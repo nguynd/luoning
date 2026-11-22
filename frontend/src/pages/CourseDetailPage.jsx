@@ -4,10 +4,12 @@ import client from '../api/client'
 import CourseThumbnail from '../components/CourseThumbnail'
 import ErrorAlert from '../components/ErrorAlert'
 import ProgressBar from '../components/ProgressBar'
+import ReasonForm from '../components/ReasonForm'
 import { useAuth } from '../context/AuthContext'
 import { cardClass, mutedTextClass, primaryButtonClass } from '../styles'
 import { lastCourseListUrl } from '../utils/courseListUrl'
 import { isNotFoundError } from '../utils/errors'
+import { STATUS_LABELS } from '../utils/courseStatus'
 import { learnAction } from '../utils/progress'
 import { courseUrl, parseIdParam } from '../utils/slug'
 import NotFoundPage from './NotFoundPage'
@@ -141,7 +143,9 @@ function CourseDetailPage() {
   const enrolled = progress !== null
   // Bai da xong -> dau check trong danh sach bai
   const completedIds = new Set(progress?.lessons.filter((row) => row.completed).map((row) => row.lessonId))
-  const canWatch = enrolled || isOwner
+  const isAdmin = user?.role === 'ADMIN'
+  // Admin xem duoc moi bai de duyet noi dung (backend: LessonService.hasFullAccess)
+  const canWatch = enrolled || isOwner || isAdmin
   const stats = course.stats
   const totalDuration = formatTotalDuration(stats?.totalDurationSeconds)
   // Bai xem thu dau tien dong vai "video gioi thieu" khi bam vao anh bia
@@ -197,6 +201,9 @@ function CourseDetailPage() {
         </>
       )
     }
+    if (isAdmin) {
+      return renderAdminAction()
+    }
     if (user.role !== 'STUDENT') {
       return null
     }
@@ -207,8 +214,36 @@ function CourseDetailPage() {
     )
   }
 
+  // Admin: go khoa vi pham dang xuat ban. Khoa cho duyet thi duyet o trang /admin/reviews
+  function renderAdminAction() {
+    if (course.status === 'PENDING_REVIEW') {
+      return <Link className={`block text-center ${primaryButtonClass}`} to="/admin/reviews">Về trang duyệt</Link>
+    }
+    if (course.status !== 'PUBLISHED') {
+      return null
+    }
+    return (
+      <ReasonForm
+        buttonLabel="Gỡ khóa học vi phạm"
+        confirmLabel="Xác nhận gỡ"
+        placeholder="Ví dụ: Mô tả chứa nội dung quảng cáo"
+        onSubmit={async (reason) => {
+          const response = await client.put(`/admin/courses/${course.id}/takedown`, { reason })
+          setCourse({ ...course, status: response.data.status, rejectionReason: response.data.rejectionReason })
+        }}
+      />
+    )
+  }
+
   return (
     <main>
+      {/* Khoa chua cong khai: chi chu khoa, hoc vien da dang ky va admin vao duoc -> nhac ro trang thai */}
+      {course.status !== 'PUBLISHED' && (
+        <p className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200" role="status">
+          Khóa học đang ở trạng thái <strong>{STATUS_LABELS[course.status]}</strong>, không hiện trong danh sách công khai.
+          {course.rejectionReason && (isOwner || isAdmin) && <> Lý do của admin: {course.rejectionReason}</>}
+        </p>
+      )}
       {/* ===== Phan dau trang (nen toi) ===== */}
       <section className="bg-slate-900 text-white">
         <div className="mx-auto max-w-6xl px-4 py-8 lg:py-10">

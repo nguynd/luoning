@@ -1,11 +1,13 @@
 package com.yuddy.luoning.service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
@@ -24,6 +26,7 @@ import com.yuddy.luoning.entity.Category;
 import com.yuddy.luoning.entity.Course;
 import com.yuddy.luoning.entity.CourseStatus;
 import com.yuddy.luoning.entity.Lesson;
+import com.yuddy.luoning.entity.Role;
 import com.yuddy.luoning.entity.User;
 import com.yuddy.luoning.exception.ApiException;
 import com.yuddy.luoning.repository.CourseRepository;
@@ -128,18 +131,25 @@ public class CourseService {
         return new CourseResponse(course, loadStats(List.of(id)).get(id));
     }
 
-    // PUBLISHED: ai cung xem duoc. DRAFT/ARCHIVED: chi giang vien cua khoa va hoc vien da dang ky.
-    // Nguoi khac nhan 404 nhu the khoa hoc khong ton tai.
+    // PUBLISHED: ai cung xem duoc. Trang thai khac: chi giang vien cua khoa, hoc vien da dang ky
+    // va admin (phai xem duoc noi dung moi duyet duoc). Nguoi khac nhan 404 nhu the khoa hoc khong ton tai.
     public Course findVisibleCourse(Long id, Long viewerId) {
         Course course = findCourse(id);
         if (course.getStatus() == CourseStatus.PUBLISHED) {
             return course;
         }
         if (viewerId != null && (course.getInstructor().getId().equals(viewerId)
-                || enrollmentRepository.existsByUserIdAndCourseId(viewerId, id))) {
+                || enrollmentRepository.existsByUserIdAndCourseId(viewerId, id)
+                || isAdmin(viewerId))) {
             return course;
         }
         throw ApiException.notFound("Khong tim thay khoa hoc");
+    }
+
+    // Them 1 cau SQL, nhung chi chay khi khoa CHUA xuat ban va nguoi xem khong phai chu/hoc vien
+    // (truong hop hiem) -> khong anh huong trang chu
+    public boolean isAdmin(Long userId) {
+        return userService.getById(userId).getRole() == Role.ADMIN;
     }
 
     public Course findCourse(Long id) {
@@ -166,17 +176,100 @@ public class CourseService {
         return new CourseResponse(course);
     }
 
+    // Giang vien chi duoc chuyen theo cac mui ten nay. KHONG co DRAFT/PENDING -> PUBLISHED:
+    // xuat ban lan dau bat buoc qua admin duyet (approveCourse)
+    //   DRAFT          -> PENDING_REVIEW  (gui duyet)
+    //   PENDING_REVIEW -> DRAFT           (rut lai de sua tiep)
+    //   PUBLISHED      -> ARCHIVED, DRAFT (go; ve nhap neu chua co hoc vien)
+    //   ARCHIVED       -> PUBLISHED       (mo lai: da duoc duyet tu truoc)
+    private static final Map<CourseStatus, Set<CourseStatus>> INSTRUCTOR_TRANSITIONS = Map.of(
+            CourseStatus.DRAFT, Set.of(CourseStatus.PENDING_REVIEW),
+            CourseStatus.PENDING_REVIEW, Set.of(CourseStatus.DRAFT),
+            CourseStatus.PUBLISHED, Set.of(CourseStatus.ARCHIVED, CourseStatus.DRAFT),
+            CourseStatus.ARCHIVED, Set.of(CourseStatus.PUBLISHED));
+
     @Transactional
     public CourseResponse changeStatus(Long id, CourseStatus newStatus, Long currentUserId) {
         Course course = findOwnedCourse(id, currentUserId);
 
+        if (!allowedTransitions(course).contains(newStatus)) {
+            throw ApiException.conflict("Khong the chuyen khoa hoc tu " + course.getStatus() + " sang " + newStatus);
+        }
         // Da co hoc vien thi khong duoc quay ve nhap, chi duoc go (ARCHIVED)
-        if (newStatus == CourseStatus.DRAFT && enrollmentRepository.existsByCourseId(id)) {
+        if (newStatus == CourseStatus.DRAFT && course.getStatus() == CourseStatus.PUBLISHED
+                && enrollmentRepository.existsByCourseId(id)) {
             throw ApiException.conflict("Khoa hoc da co hoc vien, chi co the go (ARCHIVED)");
+        }
+        if (newStatus == CourseStatus.PENDING_REVIEW) {
+            // Khoa rong thi admin khong co gi de duyet
+            if (!lessonRepository.existsByCourseId(id)) {
+                throw ApiException.conflict("Khoa hoc can it nhat 1 bai giang truoc khi gui duyet");
+            }
+            course.setSubmittedAt(Instant.now());
+            course.setRejectionReason(null); // gui lai sau khi sua -> xoa ly do cu
         }
 
         course.setStatus(newStatus);
         return new CourseResponse(course);
+    }
+
+    // ===== Admin kiem duyet =====
+
+    @Transactional(readOnly = true)
+    public PageResponse<CourseResponse> getPendingCourses(int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 50));
+        Page<Course> courses = courseRepository.findByStatusOrderBySubmittedAtAsc(CourseStatus.PENDING_REVIEW, pageable);
+        Map<Long, CourseStats> stats = loadStats(courses.map(Course::getId).getContent());
+        return new PageResponse<>(courses.map(course -> new CourseResponse(course, stats.get(course.getId()))));
+    }
+
+    @Transactional
+    public CourseResponse approveCourse(Long id) {
+        Course course = findPendingCourse(id);
+        course.setStatus(CourseStatus.PUBLISHED);
+        course.setRejectionReason(null);
+        return new CourseResponse(course);
+    }
+
+    @Transactional
+    public CourseResponse rejectCourse(Long id, String reason) {
+        Course course = findPendingCourse(id);
+        // Tra ve nhap kem ly do: giang vien sua xong gui duyet lai
+        course.setStatus(CourseStatus.DRAFT);
+        course.setRejectionReason(reason.trim());
+        return new CourseResponse(course);
+    }
+
+    // Admin go khoa VI PHAM da xuat ban (xu ly sau khi xuat ban, giong YouTube/Udemy).
+    // ARCHIVED: an khoi trang chu, khong ai dang ky moi; hoc vien da tra tien van hoc duoc.
+    // Ly do luu vao rejectionReason -> giang vien KHONG tu mo lai duoc, phai sua roi gui duyet lai
+    @Transactional
+    public CourseResponse takeDownCourse(Long id, String reason) {
+        Course course = findCourse(id);
+        if (course.getStatus() != CourseStatus.PUBLISHED) {
+            throw ApiException.conflict("Chi go duoc khoa hoc dang xuat ban");
+        }
+        course.setStatus(CourseStatus.ARCHIVED);
+        course.setRejectionReason(reason.trim());
+        return new CourseResponse(course);
+    }
+
+    // Khoa bi admin go (ARCHIVED + co ly do): khong cho giang vien tu "mo lai" (ARCHIVED -> PUBLISHED),
+    // neu khong thi go cung nhu khong. Chi duoc gui duyet lai, admin duyet thi moi xuat ban
+    private static Set<CourseStatus> allowedTransitions(Course course) {
+        if (course.getStatus() == CourseStatus.ARCHIVED && course.getRejectionReason() != null) {
+            return Set.of(CourseStatus.PENDING_REVIEW);
+        }
+        return INSTRUCTOR_TRANSITIONS.get(course.getStatus());
+    }
+
+    // Chi duyet/tu choi khoa DANG cho duyet: 2 admin cung bam, hoac giang vien vua rut lai -> 409
+    private Course findPendingCourse(Long id) {
+        Course course = findCourse(id);
+        if (course.getStatus() != CourseStatus.PENDING_REVIEW) {
+            throw ApiException.conflict("Khoa hoc khong o trang thai cho duyet");
+        }
+        return course;
     }
 
     @Transactional

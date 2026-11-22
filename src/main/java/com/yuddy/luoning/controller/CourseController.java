@@ -82,7 +82,8 @@ public class CourseController {
         return courseService.updateCourse(id, request, CurrentUser.id(jwt));
     }
 
-    // Body: { "status": "PUBLISHED" } (DRAFT | PUBLISHED | ARCHIVED)
+    // Body: { "status": "PENDING_REVIEW" } (gui duyet). Xuat ban lan dau phai qua admin:
+    // PUT /api/admin/courses/{id}/approve. Cac buoc chuyen hop le: CourseService.INSTRUCTOR_TRANSITIONS
     @PutMapping("/{id}/status")
     public CourseResponse changeStatus(@PathVariable Long id,
             @Valid @RequestBody CourseStatusRequest request,

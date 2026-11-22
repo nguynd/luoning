@@ -3,6 +3,7 @@ package com.yuddy.luoning.dto;
 import com.yuddy.luoning.entity.Course;
 import com.yuddy.luoning.entity.CourseStatus;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 
@@ -23,6 +24,9 @@ public class CourseResponse {
     // "IT" de loc/sua, "Công nghệ thông tin" de hien thi
     private final String category;
     private final String categoryLabel;
+    // Kiem duyet: ly do bi tu choi (giang vien sua theo) va luc gui duyet
+    private final String rejectionReason;
+    private final Instant submittedAt;
     // null khi API khong can thong ke (vd vua tao/sua khoa hoc)
     private final CourseStats stats;
 
@@ -45,6 +49,8 @@ public class CourseResponse {
         this.status = course.getStatus();
         this.category = course.getCategory().name();
         this.categoryLabel = course.getCategory().getLabel();
+        this.rejectionReason = course.getRejectionReason();
+        this.submittedAt = course.getSubmittedAt();
         this.stats = stats;
     }
 
@@ -120,6 +126,14 @@ public class CourseResponse {
 
     public CourseStatus getStatus() {
         return status;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public Instant getSubmittedAt() {
+        return submittedAt;
     }
 
     public CourseStats getStats() {

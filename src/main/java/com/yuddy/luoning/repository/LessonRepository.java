@@ -11,6 +11,9 @@ import java.util.Optional;
 
 public interface LessonRepository extends JpaRepository<Lesson, Long> {
 
+    // Gui duyet khoa hoc: phai co it nhat 1 bai
+    boolean existsByCourseId(Long courseId);
+
     List<Lesson> findByCourseIdOrderByOrderIndexAsc(Long courseId);
 
     // Bai cua NHIEU khoa trong 1 cau SQL (trang "Khoa hoc cua toi"), van theo thu tu bai

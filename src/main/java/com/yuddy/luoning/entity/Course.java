@@ -13,6 +13,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.ColumnDefault;
 
+import java.time.Instant;
+
 @Entity
 @Table(name = "courses")
 public class Course {
@@ -62,7 +64,31 @@ public class Course {
     @Column(nullable = false, length = 30)
     private Category category = Category.OTHER;
 
+    // Ly do cua admin: tu choi duyet (khoa ve DRAFT) hoac go khoa vi pham (khoa ARCHIVED).
+    // null = khong co van de. Gui duyet lai / duoc duyet thi xoa
+    @Column(length = 500)
+    private String rejectionReason;
+
+    // Luc gui duyet: hang cho cua admin xep theo thu tu gui (ai gui truoc duyet truoc)
+    private Instant submittedAt;
+
     public Course() {
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public void setRejectionReason(String rejectionReason) {
+        this.rejectionReason = rejectionReason;
+    }
+
+    public Instant getSubmittedAt() {
+        return submittedAt;
+    }
+
+    public void setSubmittedAt(Instant submittedAt) {
+        this.submittedAt = submittedAt;
     }
 
     public Category getCategory() {

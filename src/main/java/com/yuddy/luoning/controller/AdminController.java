@@ -1,9 +1,12 @@
 package com.yuddy.luoning.controller;
 
+import com.yuddy.luoning.dto.CourseResponse;
 import com.yuddy.luoning.dto.PageResponse;
+import com.yuddy.luoning.dto.RejectCourseRequest;
 import com.yuddy.luoning.dto.RegisterRequest;
 import com.yuddy.luoning.dto.UserResponse;
 import com.yuddy.luoning.entity.Role;
+import com.yuddy.luoning.service.CourseService;
 import com.yuddy.luoning.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -23,9 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminController {
 
     private final UserService userService;
+    private final CourseService courseService;
 
-    public AdminController(UserService userService) {
+    public AdminController(UserService userService, CourseService courseService) {
         this.userService = userService;
+        this.courseService = courseService;
     }
 
     @PostMapping("/instructors")
@@ -51,5 +56,30 @@ public class AdminController {
     @PutMapping("/users/{id}/unlock")
     public UserResponse unlockUser(@PathVariable Long id) {
         return userService.setLocked(id, false);
+    }
+
+    // ===== Kiem duyet khoa hoc =====
+
+    // Hang cho duyet, gui truoc hien truoc
+    @GetMapping("/courses/pending")
+    public PageResponse<CourseResponse> getPendingCourses(@RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return courseService.getPendingCourses(page, size);
+    }
+
+    @PutMapping("/courses/{id}/approve")
+    public CourseResponse approveCourse(@PathVariable Long id) {
+        return courseService.approveCourse(id);
+    }
+
+    @PutMapping("/courses/{id}/reject")
+    public CourseResponse rejectCourse(@PathVariable Long id, @Valid @RequestBody RejectCourseRequest request) {
+        return courseService.rejectCourse(id, request.getReason());
+    }
+
+    // Go khoa vi pham dang xuat ban. Body giong tu choi: { "reason": "..." }
+    @PutMapping("/courses/{id}/takedown")
+    public CourseResponse takeDownCourse(@PathVariable Long id, @Valid @RequestBody RejectCourseRequest request) {
+        return courseService.takeDownCourse(id, request.getReason());
     }
 }

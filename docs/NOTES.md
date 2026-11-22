@@ -55,6 +55,16 @@ Cập nhật lần cuối: 19/11/2026.
 - **Token video là bearer token:** ai cầm link thì xem được trong 2 giờ. Đây là đánh đổi đã chấp nhận.
 - **User enumeration:** đăng nhập sai email hay sai mật khẩu đều trả **cùng một** thông báo.
 - **File upload:** kiểm tra **magic bytes** (JPEG `FF D8 FF`, PNG `89 PNG`, WEBP `RIFF....WEBP`), không tin đuôi file. **Không cho SVG** vì có thể chứa script (XSS).
+- **Kiểm duyệt khóa học (thêm ngày 21/11):**
+  - Giảng viên không tự xuất bản được. Luồng là `DRAFT → PENDING_REVIEW` (gửi duyệt, phải có ít nhất 1 bài). Admin duyệt thì thành `PUBLISHED`; từ chối thì khóa về `DRAFT` kèm `rejectionReason`.
+  - Các bước chuyển mà giảng viên được phép nằm trong **bảng `INSTRUCTOR_TRANSITIONS`** (Map trạng thái → tập trạng thái đích). Dùng bảng thì dễ đọc và dễ kiểm tra hơn một chuỗi `if`.
+  - Duyệt hoặc từ chối một khóa không ở trạng thái chờ duyệt thì trả 409. Trường hợp này xảy ra khi hai admin cùng bấm, hoặc giảng viên vừa rút lại.
+  - Admin phải **xem được** khóa chưa xuất bản và mọi bài trong khóa để duyệt, nên `findVisibleCourse` và `hasFullAccess` có thêm `isAdmin`. Hàm này tốn thêm một câu SQL, nhưng chỉ chạy ở nhánh hiếm gặp.
+  - Tài khoản giảng viên do admin tạo, trang đăng ký công khai chỉ tạo học viên. Đây là lớp kiểm soát thứ nhất; kiểm duyệt khóa học là lớp thứ hai.
+  - Đã sửa `courses_status_check` bằng tay để thêm `PENDING_REVIEW`.
+  - **Admin gỡ khóa vi phạm:** `PUT /api/admin/courses/{id}/takedown` kèm lý do. Khóa chuyển `PUBLISHED → ARCHIVED`; học viên đã trả tiền vẫn học được, nhưng không ai đăng ký mới được.
+  - **Khóa bị admin gỡ (ARCHIVED và có lý do) thì giảng viên không tự mở lại được**, chỉ được gửi duyệt lại (`allowedTransitions`). Nếu không chặn, giảng viên bấm "Xuất bản lại" là việc gỡ coi như vô tác dụng. Khóa giảng viên tự gỡ thì không có lý do, nên vẫn tự mở lại được.
+  - `rejectionReason` dùng chung cho hai trường hợp "từ chối duyệt" và "bị gỡ". Trạng thái (`DRAFT` hay `ARCHIVED`) cho biết đó là trường hợp nào.
 
 ### 1.5. Bài thi
 - **Snapshot đề thi:** câu hỏi và đáp án được **sao chép** vào lượt thi lúc bắt đầu. Sửa hoặc xóa câu trong ngân hàng không ảnh hưởng bài đã thi. Mặt trái là sửa đáp án sai trong ngân hàng thì **điểm cũ không đổi**; muốn sửa điểm phải có tính năng chấm lại (hướng phát triển).
@@ -91,6 +101,11 @@ Cập nhật lần cuối: 19/11/2026.
 - **Lỗi 400/404 khi tải trang theo URL thì hiện trang 404.** 401 và 403 **không** phải 404 (bài học có thật, chỉ là chưa có quyền xem).
 - **Không lồng `<a>` trong `<a>`.** Thẻ khóa học đã là một link nên phần bên trong dùng `<p>`.
 - `key` trong danh sách phải **duy nhất**. Dùng chính nội dung làm key sẽ lỗi khi có hai mục trùng nhau.
+- **Tailwind: hai class cùng thuộc tính** (ví dụ `mt-1.5` và `mt-0`) thì class nào **sinh sau trong file CSS** sẽ thắng, không phụ thuộc thứ tự viết trong `className`. Muốn ghi đè thì bỏ hẳn class cũ (`inputClass.replace('mt-1.5 ', '')`).
+- **Input chọn file:** sau khi đọc file thì đặt `event.target.value = ''`. Nếu không, chọn lại **đúng file đó** sẽ không kích hoạt `onChange`.
+- **Upload file lớn:** dùng `onUploadProgress` của axios để hiện %. Nếu không, giảng viên tưởng trang bị treo và bấm lại.
+- **Thứ tự kế hoạch (lỗi ngày 21/11):** luồng duyệt bắt buộc khóa phải có ít nhất 1 bài, nhưng giao diện thêm bài (F2c) lại xếp sau. Khi thêm một ràng buộc, phải kiểm tra người dùng đã có cách đáp ứng nó chưa.
+- **API sửa bài học:** `videoUrl` và `durationSeconds` nếu là `null` thì giữ nguyên. Trước đây gán thẳng nên đổi tên bài là mất link video (cùng loại lỗi với `description` của khóa học).
 
 ### 1.8. Tiến độ học
 - **Một dòng `lesson_progress` cho mỗi cặp (enrollment, bài).**
@@ -583,6 +598,22 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
   - **Sau:** file không bắt đầu bằng hộp `ftyp` nên `readSeconds` trả `null`. Server xóa file và trả 400, bài học không bị đổi gì.
   - Giới hạn: đây chỉ là kiểm tra **cấu trúc**. Một file có `ftyp` và `moov` hợp lệ vẫn có thể chứa rác trong `mdat`. Như vậy vẫn chấp nhận được, vì file chỉ được trả về dưới dạng video, server không bao giờ chạy nó. ⚠️
 
+**102. Vì sao từ chối thì khóa về `DRAFT`, không tạo thêm trạng thái `REJECTED`?**
+- Bạn trả lời: cho giảng viên cơ hội sửa lại khóa.
+- Đáp án: đó là mục đích, nhưng chưa trả lời "vì sao không cần `REJECTED`". `DRAFT` vốn đã có nghĩa là "đang sửa, chưa công khai", nên dùng lại là đủ. Thông tin "đã bị từ chối" nằm ở `rejectionReason != null`. Nếu thêm `REJECTED` thì phải:
+  - thêm `PENDING_REVIEW → REJECTED` cho admin;
+  - thêm `REJECTED → PENDING_REVIEW` (gửi lại) và có thể cả `REJECTED → DRAFT`;
+  - sửa CHECK constraint, nhãn trạng thái và nút bấm ở frontend.
+
+  Tức là nhiều trạng thái hơn mà không có thêm hành vi mới. ⚠️
+
+**103. Khóa đã duyệt, giảng viên sửa mô tả thành quảng cáo hoặc lừa đảo: hệ thống có chặn được không?**
+- Bạn trả lời: chưa chặn được; nên bắt admin duyệt lại mỗi lần sửa.
+- Đáp án: đúng là chưa chặn được. Nhưng "sửa thì về chờ duyệt" **làm khóa biến mất với học viên đã trả tiền** trong lúc chờ. Làm đúng cách phải **lưu hai phiên bản**: học viên xem bản đã duyệt, admin duyệt bản nháp mới. Phần này quá lớn nên đưa vào hướng phát triển. Khi bảo vệ, trả lời theo 3 lớp:
+  1. **Kiểm soát trước:** giảng viên do admin cấp tài khoản, và khóa xuất bản lần đầu phải qua duyệt.
+  2. **Xử lý sau:** admin **gỡ khóa vi phạm** (kèm lý do) và **khóa tài khoản giảng viên**. YouTube và Udemy cũng xử lý nội dung sau khi xuất bản theo cách này.
+  3. **Hướng phát triển:** duyệt lại theo phiên bản, và cho học viên báo cáo vi phạm. ⚠️
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)
@@ -599,6 +630,8 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Tìm kiếm không dấu (`unaccent` của PostgreSQL), tìm kiếm full-text.
 - Giới thiệu giảng viên (bio), khóa học liên quan.
 - Chứng chỉ hoàn thành khóa học.
+- Duyệt lại khi giảng viên sửa khóa đã xuất bản. Cần lưu nhiều phiên bản khóa học: học viên thấy bản đã duyệt, admin xem bản nháp mới.
+- Xác minh danh tính và hồ sơ năng lực khi cấp tài khoản giảng viên. Danh sách tiêu chí duyệt (checklist) và lịch sử duyệt.
 - **Lĩnh vực:**
   - Lĩnh vực con hoặc **tag** (một khóa có nhiều tag).
   - Bảng danh mục để admin tự thêm, sửa, xóa.
@@ -640,6 +673,7 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 | Snapshot đề thi | sửa ngân hàng không ảnh hưởng bài đã thi | đáp án sai cũng bị giữ, cần chấm lại |
 | `GRACE_SECONDS = 30` khi nộp bài | không ai mất bài vì mạng chậm | dùng Postman có thể thêm khoảng 1% thời gian |
 | Làm lại bài thi không giới hạn, giữ điểm cao nhất | học bằng cách làm lại | điểm không hẳn là năng lực thật; hiện thêm số lần làm |
+| Chỉ duyệt khi xuất bản lần đầu | luồng đơn giản, không cần lưu nhiều phiên bản | khóa đã duyệt bị sửa nội dung thì không ai kiểm tra lại |
 | Enum lưu `STRING` | thêm hoặc đổi thứ tự không hỏng dữ liệu | tốn vài byte; đổi tên phải chuyển dữ liệu và sửa CHECK constraint |
 | Lĩnh vực là enum cố định, một cấp | đơn giản, kiểm tra ngay khi biên dịch | admin không tự thêm được |
 | URL dạng id + slug | không cần DB, đổi tên không hỏng link | có số ở đầu URL |

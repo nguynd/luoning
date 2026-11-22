@@ -11,6 +11,8 @@ public class LessonResponse {
     private final int orderIndex;
     private final Integer durationSeconds;
     private final boolean preview;
+    // Chi cho biet CO video hay khong (giang vien thay bai nao con thieu), khong lo link video
+    private final boolean hasVideo;
 
     public LessonResponse(Lesson lesson) {
         this.id = lesson.getId();
@@ -19,6 +21,11 @@ public class LessonResponse {
         this.orderIndex = lesson.getOrderIndex();
         this.durationSeconds = lesson.getDurationSeconds();
         this.preview = lesson.isPreview();
+        this.hasVideo = lesson.getVideoFileName() != null || lesson.getVideoUrl() != null;
+    }
+
+    public boolean isHasVideo() {
+        return hasVideo;
     }
 
     public Long getId() {

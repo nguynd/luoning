@@ -6,7 +6,7 @@ import { secondaryButtonClass } from '../styles'
 const MENU = {
   STUDENT: [{ to: '/my-courses', label: 'Khóa học của tôi' }],
   INSTRUCTOR: [{ to: '/instructor', label: 'Quản lý khóa học' }],
-  ADMIN: [],
+  ADMIN: [{ to: '/admin/reviews', label: 'Duyệt khóa học' }],
 }
 
 // NavLink tu biet link nao dang mo -> to dam muc hien tai

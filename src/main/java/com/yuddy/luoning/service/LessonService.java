@@ -102,7 +102,8 @@ public class LessonService {
             return false;
         }
         return lesson.getCourse().getInstructor().getId().equals(userId)
-                || enrollmentService.isEnrolled(userId, lesson.getCourse().getId());
+                || enrollmentService.isEnrolled(userId, lesson.getCourse().getId())
+                || courseService.isAdmin(userId); // admin xem het bai de duyet khoa hoc
     }
 
     @Transactional
@@ -128,10 +129,14 @@ public class LessonService {
         Lesson lesson = findLesson(courseId, lessonId);
 
         lesson.setTitle(request.getTitle());
-        lesson.setVideoUrl(request.getVideoUrl());
+        // null = khong gui -> giu nguyen. Truoc day gan thang: frontend doi ten bai (chi gui title)
+        // se XOA link video ngoai - cung loi voi description cua khoa hoc
+        if (request.getVideoUrl() != null) {
+            lesson.setVideoUrl(request.getVideoUrl());
+        }
         // Bai da upload video: thoi luong do server doc tu file, khong cho sua tay.
         // Chi bai dung link ngoai (videoUrl, server khong doc duoc file) moi lay so giang vien nhap
-        if (lesson.getVideoFileName() == null) {
+        if (lesson.getVideoFileName() == null && request.getDurationSeconds() != null) {
             lesson.setDurationSeconds(request.getDurationSeconds());
         }
         if (request.getPreview() != null) {
