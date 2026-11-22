@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import client from '../api/client'
 import ErrorAlert from '../components/ErrorAlert'
+import InstructorCourseNav from '../components/InstructorCourseNav'
 import LessonManager from '../components/LessonManager'
+import ListEditor from '../components/ListEditor'
+import ThumbnailUploader from '../components/ThumbnailUploader'
 import { useAuth } from '../context/AuthContext'
 import useCategories from '../hooks/useCategories'
 import { cardClass, inputClass, mutedTextClass, primaryButtonClass, secondaryButtonClass } from '../styles'
 import { STATUS_LABELS, statusBadgeClass } from '../utils/courseStatus'
 import { isNotFoundError } from '../utils/errors'
-import { courseUrl, parseIdParam } from '../utils/slug'
+import { parseIdParam } from '../utils/slug'
 import NotFoundPage from './NotFoundPage'
 
 const labelClass = 'mb-4 block text-sm font-semibold'
@@ -33,11 +36,15 @@ function toForm(course) {
     description: course.description ?? '',
     price: course.price,
     category: course.category,
+    // API tra mang (backend tach tu cot text theo dong). Khoa cu chua co -> []
+    learningOutcomes: course.learningOutcomes ?? [],
+    requirements: course.requirements ?? [],
+    targetAudience: course.targetAudience ?? [],
   }
 }
 
-// Trang giang vien sua thong tin chung cua 1 khoa (F2a).
-// F2b them: anh bia, danh sach "ban se hoc duoc"/yeu cau/doi tuong; F2c: quan ly bai giang
+// Trang giang vien sua 1 khoa: trang thai + duyet, thong tin chung (F2a), anh bia va 3 danh sach (F2b),
+// bai giang (F2c, LessonManager)
 function InstructorCourseEditPage() {
   const { courseId: courseParam } = useParams()
   const courseId = parseIdParam(courseParam)
@@ -87,7 +94,12 @@ function InstructorCourseEditPage() {
   }
 
   function handleChange(event) {
-    setForm({ ...form, [event.target.name]: event.target.value })
+    setField(event.target.name, event.target.value)
+  }
+
+  // Dung chung cho o nhap thuong (handleChange) va ListEditor (tra ve ca mang moi)
+  function setField(name, value) {
+    setForm({ ...form, [name]: value })
     setSavedAt(null) // sua tiep -> an chu "Da luu"
   }
 
@@ -96,7 +108,7 @@ function InstructorCourseEditPage() {
     setSaveError(null)
     setSaving(true)
     try {
-      // Khong gui learningOutcomes/requirements/targetAudience -> null -> backend giu nguyen (F2b moi sua)
+      // Gui ca 3 danh sach (mang). Mang rong = xoa het; muc rong backend tu bo (joinLines)
       const response = await client.put(`/courses/${courseId}`, { ...form, price: Number(form.price) })
       setCourse(response.data)
       setForm(toForm(response.data))
@@ -124,17 +136,8 @@ function InstructorCourseEditPage() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      <Link className="text-sm text-teal-700 hover:underline dark:text-teal-400" to="/instructor">
-        ← Khóa học của tôi
-      </Link>
-
-      <div className="mt-3 mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold wrap-anywhere">{course.title}</h1>
-        <Link className="text-sm text-teal-700 hover:underline dark:text-teal-400" to={courseUrl(course.id, course.title)}>
-          Xem trang khóa học →
-        </Link>
-      </div>
+    <main className="mx-auto max-w-5xl px-4 py-8">
+      <InstructorCourseNav course={course} />
 
       <section className={`mb-6 ${cardClass}`}>
         <div className="mb-3 flex items-center gap-3">
@@ -180,6 +183,13 @@ function InstructorCourseEditPage() {
         <h2 className="mb-4 text-lg font-semibold">Thông tin chung</h2>
         <ErrorAlert error={saveError} fallback="Không lưu được khóa học" />
 
+        {/* Anh bia luu NGAY khi chon (API rieng), khong cho nut "Luu thay doi".
+            Chi cap nhat thumbnailUrl, khong dung toi form dang sua do (giong handleStatus) */}
+        <ThumbnailUploader
+          course={course}
+          onChange={(updated) => setCourse({ ...course, thumbnailUrl: updated.thumbnailUrl })}
+        />
+
         <label className={labelClass}>
           Tên khóa học
           <input className={inputClass} name="title" value={form.title} onChange={handleChange} maxLength={100} required />
@@ -211,6 +221,27 @@ function InstructorCourseEditPage() {
             <input className={inputClass} type="number" name="price" min={0} step={1000} value={form.price} onChange={handleChange} required />
           </label>
         </div>
+
+        <ListEditor
+          label="Học viên sẽ học được gì"
+          hint="Mỗi mục một kết quả cụ thể, ví dụ: Tự xây dựng REST API với Spring Boot."
+          placeholder="Ví dụ: Hiểu mô hình OSI 7 tầng"
+          items={form.learningOutcomes}
+          onChange={(items) => setField('learningOutcomes', items)}
+        />
+        <ListEditor
+          label="Yêu cầu"
+          hint="Kiến thức hoặc công cụ cần có trước khi học."
+          placeholder="Ví dụ: Biết lập trình cơ bản"
+          items={form.requirements}
+          onChange={(items) => setField('requirements', items)}
+        />
+        <ListEditor
+          label="Khóa học này dành cho ai"
+          placeholder="Ví dụ: Sinh viên năm 2 ngành CNTT"
+          items={form.targetAudience}
+          onChange={(items) => setField('targetAudience', items)}
+        />
 
         <div className="flex items-center gap-4">
           <button className={primaryButtonClass} type="submit" disabled={saving}>

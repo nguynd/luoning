@@ -10,6 +10,7 @@ import LessonPage from './pages/LessonPage'
 import LoginPage from './pages/LoginPage'
 import MyCoursesPage from './pages/MyCoursesPage'
 import NotFoundPage from './pages/NotFoundPage'
+import QuestionBankPage from './pages/QuestionBankPage'
 import RegisterPage from './pages/RegisterPage'
 
 function App() {
@@ -34,6 +35,7 @@ function App() {
         <Route element={<RequireRole roles={['INSTRUCTOR', 'ADMIN']} />}>
           <Route path="/instructor" element={<InstructorDashboardPage />} />
           <Route path="/instructor/courses/:courseId" element={<InstructorCourseEditPage />} />
+          <Route path="/instructor/courses/:courseId/questions" element={<QuestionBankPage />} />
         </Route>
 
         <Route element={<RequireRole roles={['ADMIN']} />}>

@@ -3,6 +3,9 @@ package com.yuddy.luoning.repository;
 import com.yuddy.luoning.entity.ExamType;
 import com.yuddy.luoning.entity.Question;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,4 +25,9 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     List<Question> findByCourseIdAndDifficultyAndExamTypeIn(Long courseId, int difficulty, List<ExamType> examTypes);
 
     long countByCourseIdAndDifficultyAndExamTypeIn(Long courseId, int difficulty, List<ExamType> examTypes);
+
+    // Xoa khoa hoc: xoa ca ngan hang cau hoi trong 1 cau DELETE
+    @Modifying
+    @Query("delete from Question q where q.course.id = :courseId")
+    int deleteByCourseId(@Param("courseId") Long courseId);
 }

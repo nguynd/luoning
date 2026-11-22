@@ -15,6 +15,8 @@ Cập nhật lần cuối: 19/11/2026.
 - Kiểm tra file đã tồn tại chưa **trước khi tạo file mới**, tránh ghi đè mất code cũ (đã xảy ra với `utils/errors.js` và đã được khôi phục từ git).
 
 ### 1.2. Database và JPA
+- **Xóa bản ghi cha phải xóa hết bảng con trước (lỗi phát hiện ngày 22/11).** `deleteCourse` chỉ xóa bài giảng, quên xóa câu hỏi, cấu hình đề thi, buổi live và tin nhắn. Khóa đã import câu hỏi thì xóa sẽ vi phạm khóa ngoại, người dùng nhận 409 "dữ liệu không hợp lệ" rất khó hiểu. Mỗi khi thêm entity mới có `@ManyToOne Course`, phải sửa luôn `deleteCourse`.
+- **JPQL bulk delete không cho nối bảng ngầm** kiểu `m.session.course.id`, nên phải dùng truy vấn con `where m.session.id in (select s.id ...)`.
 - **`ddl-auto: update` chỉ thêm, không bao giờ sửa hay xóa:**
   - Không xóa cột hay ràng buộc unique cũ. Ví dụ ở bước 5.7b phải tự xóa unique `(enrollment_id, exam_type)` bằng SQL.
   - **Không cập nhật CHECK constraint của enum.** Hibernate 6 tạo `CHECK (category IN (...))`. Thêm giá trị mới vào enum mà không sửa constraint thì mọi INSERT/UPDATE với giá trị mới đều bị 409. Constraint hiện có: `courses_category_check`, `courses_status_check`.
@@ -613,6 +615,41 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
   1. **Kiểm soát trước:** giảng viên do admin cấp tài khoản, và khóa xuất bản lần đầu phải qua duyệt.
   2. **Xử lý sau:** admin **gỡ khóa vi phạm** (kèm lý do) và **khóa tài khoản giảng viên**. YouTube và Udemy cũng xử lý nội dung sau khi xuất bản theo cách này.
   3. **Hướng phát triển:** duyệt lại theo phiên bản, và cho học viên báo cáo vi phạm. ⚠️
+
+**104. Sắp xếp bài: vì sao gửi toàn bộ danh sách id, không gửi "bài 7 lên vị trí 1"?**
+- Bạn trả lời: gửi kiểu "di chuyển" thì backend phải tự dịch các bài khác, trong khi thứ tự trong DB có thể đã bị tab khác đổi.
+- Đáp án: đúng. Bổ sung:
+  - Danh sách đầy đủ là **trạng thái cuối mong muốn**. Gửi lại bao nhiêu lần cũng ra cùng kết quả (idempotent), và không thể sinh ra hai bài trùng vị trí hay vị trí bị hổng.
+  - Backend kiểm tra danh sách có **đúng tập bài hiện có** không. Nếu tab A vừa thêm hoặc xóa bài, tab B (dữ liệu cũ) gửi lên sẽ nhận **400** thay vì âm thầm làm sai thứ tự.
+  - Nếu tab A chỉ đổi thứ tự thì tab B ghi đè ("lần lưu sau thắng"), nhưng thứ tự vẫn hợp lệ. ✅
+
+**105. Vì sao đặt `event.target.value = ''` sau khi chọn file?**
+- Bạn trả lời: để chọn lại cùng một file vẫn kích hoạt `onChange`, nhất là khi lần upload trước bị lỗi.
+- Đáp án: đúng. Nếu bỏ dòng này, giảng viên chọn lại đúng file đó thì **không có gì xảy ra**: không gửi request, không báo lỗi. Họ sẽ tưởng nút bị hỏng. ✅
+
+**106. `handleStatus` ghi đè form giống `handleSave` thì sao?**
+- Bạn trả lời: chỉ nên cập nhật trạng thái, tránh mất dữ liệu đang sửa mà chưa lưu.
+- Đáp án: đúng. ✅
+
+**107. Backend gán thẳng `setLearningOutcomes(request.getLearningOutcomes())` thì lưu form F2a gây lỗi gì?**
+- Bạn trả lời: lỗi `orphanRemoval` khi gán thẳng collection Hibernate.
+- Đáp án: sai hướng. `learningOutcomes` **không phải collection hay quan hệ**, mà là một cột `text` nối các dòng bằng `\n`. Form F2a không gửi trường này nên nó là `null`, và gán thẳng thì **xóa sạch danh sách**. Lỗi giống hệt từng xảy ra 2 lần: test PUT làm mất `description` của khóa 22, và đổi tên bài làm mất `videoUrl`. Quy tắc: **trường không gửi (`null`) thì giữ nguyên**. ❌
+
+**108. Gỡ khóa vi phạm: vì sao chuyển sang `ARCHIVED`, không về `DRAFT`?**
+- Bạn trả lời: khóa đã ngừng hoạt động, không phải bản nháp.
+- Đáp án: đúng về ý nghĩa, nhưng thiếu ý chính: **học viên đã trả tiền vẫn học được**. `ARCHIVED` nghĩa là ẩn khỏi trang chủ, không ai đăng ký mới, còn người cũ học tiếp. Học viên không bị phạt vì lỗi của giảng viên. ⚠️
+
+**109. Trang duyệt: gặp 409 thì bỏ khóa khỏi danh sách, gặp 500 hay mất mạng thì giữ lại?**
+- Bạn trả lời: 409 là trạng thái đã rõ (người khác xử lý rồi); 500 hay mất mạng thì chưa chắc thao tác thất bại, nên giữ lại để giao diện không lệch với backend.
+- Đáp án: đúng, rất chính xác. ✅
+
+**110. Bỏ `fillRect` nền trắng thì logo PNG nền trong suốt trông thế nào?**
+- Bạn trả lời: có lẽ ra nền đen.
+- Đáp án: đúng, nhưng thiếu phần giải thích. Mỗi điểm ảnh có 4 kênh RGBA. Canvas mới tạo toàn điểm `(0, 0, 0, 0)`, tức màu đen với độ trong suốt bằng 0. JPEG **không có kênh alpha**, nên khi xuất ra thì alpha bị bỏ, chỉ còn RGB `(0, 0, 0)`, tức màu đen. Tô trắng trước thì những chỗ trong suốt hiện ra màu trắng. ⚠️
+
+**111. Đã thu nhỏ ảnh ở trình duyệt, vì sao server vẫn giới hạn 5 MB và kiểm tra magic bytes?**
+- Bạn trả lời: client có thể bị bỏ qua (gửi thẳng bằng Postman hoặc script); giới hạn dung lượng để bảo vệ tài nguyên, magic bytes để xác thực định dạng thật.
+- Đáp án: đúng. Kiểm tra ở frontend chỉ để **trải nghiệm tốt hơn** (nhanh, báo lỗi sớm); kiểm tra ở backend mới là để **bảo mật**. ✅
 
 ---
 

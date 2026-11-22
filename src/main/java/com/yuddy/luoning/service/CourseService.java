@@ -29,9 +29,13 @@ import com.yuddy.luoning.entity.Lesson;
 import com.yuddy.luoning.entity.Role;
 import com.yuddy.luoning.entity.User;
 import com.yuddy.luoning.exception.ApiException;
+import com.yuddy.luoning.repository.ChatMessageRepository;
 import com.yuddy.luoning.repository.CourseRepository;
 import com.yuddy.luoning.repository.EnrollmentRepository;
+import com.yuddy.luoning.repository.ExamConfigRepository;
 import com.yuddy.luoning.repository.LessonRepository;
+import com.yuddy.luoning.repository.LiveSessionRepository;
+import com.yuddy.luoning.repository.QuestionRepository;
 
 @Service
 public class CourseService {
@@ -42,19 +46,32 @@ public class CourseService {
     private final EnrollmentRepository enrollmentRepository;
     private final VideoStorageService videoStorageService;
     private final ImageStorageService imageStorageService;
+    // Chi dung khi xoa khoa hoc: xoa het du lieu con truoc (khoa ngoai)
+    private final QuestionRepository questionRepository;
+    private final ExamConfigRepository examConfigRepository;
+    private final LiveSessionRepository liveSessionRepository;
+    private final ChatMessageRepository chatMessageRepository;
 
     public CourseService(CourseRepository courseRepository,
             UserService userService,
             LessonRepository lessonRepository,
             EnrollmentRepository enrollmentRepository,
             VideoStorageService videoStorageService,
-            ImageStorageService imageStorageService) {
+            ImageStorageService imageStorageService,
+            QuestionRepository questionRepository,
+            ExamConfigRepository examConfigRepository,
+            LiveSessionRepository liveSessionRepository,
+            ChatMessageRepository chatMessageRepository) {
         this.courseRepository = courseRepository;
         this.userService = userService;
         this.lessonRepository = lessonRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.videoStorageService = videoStorageService;
         this.imageStorageService = imageStorageService;
+        this.questionRepository = questionRepository;
+        this.examConfigRepository = examConfigRepository;
+        this.liveSessionRepository = liveSessionRepository;
+        this.chatMessageRepository = chatMessageRepository;
     }
 
     @Transactional(readOnly = true)
@@ -358,6 +375,13 @@ public class CourseService {
             }
         }
         lessonRepository.deleteAll(lessons);
+        // Cac bang con khac cung tro toi khoa hoc. Truoc day quen xoa -> khoa da co cau hoi/buoi live
+        // thi XOA LOI (vi pham khoa ngoai, nguoi dung nhan 409 "du lieu khong hop le" kho hieu).
+        // Thu tu: con truoc, cha sau (tin nhan -> buoi live)
+        questionRepository.deleteByCourseId(id);
+        examConfigRepository.deleteByCourseId(id);
+        chatMessageRepository.deleteByCourseId(id);
+        liveSessionRepository.deleteByCourseId(id);
         if (course.getThumbnailFileName() != null) {
             imageStorageService.deleteAfterCommit(course.getThumbnailFileName());
         }
