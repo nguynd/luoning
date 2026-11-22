@@ -8,6 +8,7 @@ function InstructorCourseNav({ course }) {
   const tabs = [
     { to: base, label: 'Thông tin & bài giảng', end: true }, // end: chi sang khi dung URL nay, khong sang o /questions
     { to: `${base}/questions`, label: 'Ngân hàng câu hỏi' },
+    { to: `${base}/exams`, label: 'Đề thi' },
   ]
 
   return (

@@ -108,6 +108,8 @@ Cập nhật lần cuối: 19/11/2026.
 - **Upload file lớn:** dùng `onUploadProgress` của axios để hiện %. Nếu không, giảng viên tưởng trang bị treo và bấm lại.
 - **Thứ tự kế hoạch (lỗi ngày 21/11):** luồng duyệt bắt buộc khóa phải có ít nhất 1 bài, nhưng giao diện thêm bài (F2c) lại xếp sau. Khi thêm một ràng buộc, phải kiểm tra người dùng đã có cách đáp ứng nó chưa.
 - **API sửa bài học:** `videoUrl` và `durationSeconds` nếu là `null` thì giữ nguyên. Trước đây gán thẳng nên đổi tên bài là mất link video (cùng loại lỗi với `description` của khóa học).
+- **Ô nhập số:** lưu giá trị trong state dạng **chuỗi**, chỉ đổi sang số khi gửi đi. Nếu lưu dạng số thì xóa trắng ô để gõ lại sẽ bị ép ngay thành `0`.
+- **Cấu hình đề thi có thể "hỏng" sau khi lưu:** giảng viên xóa bớt câu hỏi thì cấu hình cũ cần nhiều câu hơn số ngân hàng còn lại, và học viên bấm "Bắt đầu" sẽ gặp 409. Trang đề thi so sánh cấu hình đã lưu với số câu khả dụng và cảnh báo trước.
 
 ### 1.8. Tiến độ học
 - **Một dòng `lesson_progress` cho mỗi cặp (enrollment, bài).**
@@ -650,6 +652,22 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 **111. Đã thu nhỏ ảnh ở trình duyệt, vì sao server vẫn giới hạn 5 MB và kiểm tra magic bytes?**
 - Bạn trả lời: client có thể bị bỏ qua (gửi thẳng bằng Postman hoặc script); giới hạn dung lượng để bảo vệ tài nguyên, magic bytes để xác thực định dạng thật.
 - Đáp án: đúng. Kiểm tra ở frontend chỉ để **trải nghiệm tốt hơn** (nhanh, báo lỗi sớm); kiểm tra ở backend mới là để **bảo mật**. ✅
+
+**112. Import xlsx: vì sao có 1 dòng lỗi thì không lưu dòng nào?**
+- Bạn trả lời: nếu lưu một phần thì khi sửa file nhập lại, các câu cũ bị nhập thêm lần nữa; cần code lọc trùng nhưng tốn thời gian.
+- Đáp án: sai tiền đề. Lọc trùng **đã có sẵn**: trùng mã thì cập nhật (test: nhập lại file mẫu ra "0 mới, 3 cập nhật"), nên lưu một phần cũng không bị nhân đôi. Lý do thật là **trạng thái rõ ràng**: "file vào hết hoặc không vào gì", giảng viên không phải dò xem dòng nào đã vào. Ngân hàng cũng không bao giờ ở trạng thái nửa vời, trong khi đề thi có thể đang mở và học viên đang bốc câu từ đó. Làm được rất rẻ: kiểm tra hết các dòng trước, rồi lưu trong một `@Transactional`. ❌
+
+**113. Thêm bảng `course_reviews` mà quên sửa `deleteCourse` thì lỗi xuất hiện khi nào, vì sao lâu không ai phát hiện?**
+- Bạn trả lời: khi xóa khóa có review thì review vẫn nằm lại trong database.
+- Đáp án: chỉ đúng nếu bảng **không có khóa ngoại** (lưu `courseId` dạng số thường), khi đó review mồ côi nằm lại âm thầm. Với `@ManyToOne Course`, Hibernate tạo khóa ngoại, nên **lệnh xóa thất bại** (409) chứ không để lại rác. Lỗi chỉ xuất hiện khi xóa một khóa **đã có ít nhất 1 review**. Lúc phát triển ta thường tạo khóa test mới tinh rồi xóa ngay, nên lúc nào cũng chạy được; khóa có review là khóa thật, ít khi bị xóa. Lỗi câu hỏi ở F3a cũng y như vậy. ⚠️
+
+**114. Vì sao mỗi đề thi có form và nút Lưu riêng, không gộp thành "Lưu tất cả"?**
+- Bạn trả lời: gộp lại thì có lẽ sẽ báo lỗi, hoặc đề thi bị thiếu câu.
+- Đáp án: đúng hướng nhưng còn mơ hồ. Nếu gộp vào **một request**, đề cuối kỳ thiếu câu sẽ kéo theo đề giữa kỳ (dù hợp lệ) **cũng không lưu được**. Nếu gộp thành **hai request**, có thể một đề lưu được còn đề kia thì không, và lỗi hiện ra không rõ của đề nào. Tách riêng thì mỗi đề có trạng thái, lỗi và chữ "Đã lưu" của riêng nó. ⚠️
+
+**115. Học viên đang làm dở thì giảng viên đóng đề: cho làm tiếp hay chặn ngay?**
+- Bạn trả lời: cho làm tiếp và nộp bài, vì lúc bấm "Bắt đầu" đã chụp snapshot đề rồi.
+- Đáp án: đúng, và code đúng như vậy. `startExam` kiểm tra **lượt đang làm dở trước**, rồi mới kiểm tra đề có mở không. `saveAnswer` và `submit` chỉ kiểm tra hạn giờ của lượt đó. Đóng đề chỉ chặn **lượt mới**. Ngoài lý do có snapshot, còn một lý do khác: học viên không có lỗi gì mà mất bài đang làm thì rất bất công. ✅
 
 ---
 

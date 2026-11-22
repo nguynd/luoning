@@ -4,6 +4,7 @@ import RequireRole from './components/RequireRole'
 import CourseDetailPage from './pages/CourseDetailPage'
 import AdminReviewPage from './pages/AdminReviewPage'
 import CourseListPage from './pages/CourseListPage'
+import ExamConfigPage from './pages/ExamConfigPage'
 import InstructorCourseEditPage from './pages/InstructorCourseEditPage'
 import InstructorDashboardPage from './pages/InstructorDashboardPage'
 import LessonPage from './pages/LessonPage'
@@ -36,6 +37,7 @@ function App() {
           <Route path="/instructor" element={<InstructorDashboardPage />} />
           <Route path="/instructor/courses/:courseId" element={<InstructorCourseEditPage />} />
           <Route path="/instructor/courses/:courseId/questions" element={<QuestionBankPage />} />
+          <Route path="/instructor/courses/:courseId/exams" element={<ExamConfigPage />} />
         </Route>
 
         <Route element={<RequireRole roles={['ADMIN']} />}>

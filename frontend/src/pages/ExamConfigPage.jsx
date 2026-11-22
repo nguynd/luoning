@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import client from '../api/client'
+import ErrorAlert from '../components/ErrorAlert'
+import ExamConfigForm from '../components/ExamConfigForm'
+import InstructorCourseNav from '../components/InstructorCourseNav'
+import { mutedTextClass } from '../styles'
+import { isNotFoundError } from '../utils/errors'
+import { parseIdParam } from '../utils/slug'
+import NotFoundPage from './NotFoundPage'
+
+const EXAMS = [
+  { type: 'MIDTERM', title: 'Đề giữa kỳ' },
+  { type: 'FINAL', title: 'Đề cuối kỳ' },
+]
+
+// Cau hinh de giua ky va cuoi ky cua 1 khoa (F3b)
+function ExamConfigPage() {
+  const { courseId: courseParam } = useParams()
+  const courseId = parseIdParam(courseParam)
+  const [data, setData] = useState(null) // { course, configs: { MIDTERM, FINAL } }
+  const [loadError, setLoadError] = useState(null)
+
+  useEffect(() => {
+    if (courseId === null) {
+      return
+    }
+    // API cau hinh chi cho CHU khoa (khac thi 403) -> chan giang vien khac giong trang cau hoi
+    Promise.all([
+      client.get(`/courses/${courseId}`),
+      ...EXAMS.map((exam) => client.get(`/courses/${courseId}/exams/${exam.type}/config`)),
+    ])
+      .then(([courseResponse, midterm, final]) =>
+        setData({ course: courseResponse.data, configs: { MIDTERM: midterm.data, FINAL: final.data } }))
+      .catch((err) => setLoadError(err))
+  }, [courseId])
+
+  if (courseId === null || isNotFoundError(loadError) || loadError?.response?.status === 403) {
+    return <NotFoundPage />
+  }
+  if (loadError) {
+    return <main className="mx-auto max-w-5xl px-4 py-8"><ErrorAlert error={loadError} fallback="Không tải được cấu hình đề thi" /></main>
+  }
+  if (!data || data.course.id !== courseId) {
+    return <main className={`mx-auto max-w-5xl px-4 py-8 ${mutedTextClass}`}>Đang tải...</main>
+  }
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-8">
+      <InstructorCourseNav course={data.course} />
+      <ul className={`mb-6 list-disc space-y-1 pl-5 text-sm ${mutedTextClass}`}>
+        <li>Đề giữa kỳ lấy câu loại "Giữa kỳ" và "Cả hai"; đề cuối kỳ lấy câu "Cuối kỳ" và "Cả hai".</li>
+        <li>Học viên được làm lại không giới hạn, hệ thống giữ điểm cao nhất; mỗi lượt bốc ngẫu nhiên một đề mới theo số câu từng mức.</li>
+        <li>Đóng đề không ảnh hưởng lượt đang làm dở: học viên vẫn làm tiếp và nộp bài được, chỉ không mở được lượt mới.</li>
+      </ul>
+      <div className="space-y-6">
+        {EXAMS.map((exam) => (
+          // key theo khoa: doi sang khoa khac thi form tao lai, khong giu state cu
+          <ExamConfigForm
+            key={`${courseId}-${exam.type}`}
+            courseId={courseId}
+            examType={exam.type}
+            title={exam.title}
+            initialConfig={data.configs[exam.type]}
+          />
+        ))}
+      </div>
+    </main>
+  )
+}
+
+export default ExamConfigPage
