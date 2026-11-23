@@ -669,6 +669,22 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Bạn trả lời: cho làm tiếp và nộp bài, vì lúc bấm "Bắt đầu" đã chụp snapshot đề rồi.
 - Đáp án: đúng, và code đúng như vậy. `startExam` kiểm tra **lượt đang làm dở trước**, rồi mới kiểm tra đề có mở không. `saveAnswer` và `submit` chỉ kiểm tra hạn giờ của lượt đó. Đóng đề chỉ chặn **lượt mới**. Ngoài lý do có snapshot, còn một lý do khác: học viên không có lỗi gì mà mất bài đang làm thì rất bất công. ✅
 
+**116. Vì sao `midtermScore` là `Double` mà không phải `double`?**
+- Bạn trả lời: `Double` có thể là `null`, còn `double` thì không.
+- Đáp án: đúng. `null` nghĩa là **chưa có điểm**. Nếu dùng `double` thì giá trị mặc định là `0.0`, và "chưa làm" sẽ trùng với "làm rồi, được 0 điểm". Cột trong DB cũng phải cho phép `NULL` vì cùng lý do đó. ✅
+
+**117. Gọi `getCourseProgress` cho từng học viên thì một trang 20 người tốn bao nhiêu câu SQL?**
+- Bạn trả lời: 21 câu?
+- Đáp án: chưa đúng, vì mỗi lần gọi tốn **3 câu** (tìm enrollment, danh sách bài, các dòng tiến độ), không phải 1. Nên tổng là 20 × 3 = **60 câu**, cộng thêm khoảng 5 câu sẵn có, ra **khoảng 65 câu**. Cách hiện tại chỉ thêm **2 câu** dù trang có 20 hay 100 người. Muốn đếm số câu SQL thì phải đọc xem hàm được gọi bên trong làm gì, đừng coi mỗi lần gọi là 1 câu. ⚠️
+
+**118. Kiểm tra tài khoản bị khóa ở mỗi request (tốn 1 câu SQL), hay để JWT tự hết hạn sau 24 giờ?**
+- Bạn trả lời: kiểm tra mỗi request thì an toàn hơn, vì chặn được ngay ở request tiếp theo, nhưng thêm tải cho DB. Để token tự hết hạn thì nhanh hơn, nhưng token cũ vẫn dùng được tới khi hết hạn. Dự án chọn an toàn.
+- Đáp án: đúng. Câu SQL đó là `exists` theo **khóa chính**, nên rất rẻ (đi thẳng vào index). Cách dung hòa mà các hệ thống lớn hay dùng là **access token ngắn hạn (5–15 phút) cộng refresh token**: chỉ kiểm tra khóa khi cấp lại token. Cách này nằm trong backlog. ✅
+
+**119. Học viên đang xem video thì bị khóa tài khoản: còn xem tiếp được không, và trong bao lâu?**
+- Bạn trả lời: vẫn xem được, vì video token riêng không kiểm tra trạng thái khóa, cho tới khi video token hết hạn.
+- Đáp án: đúng. Con số cụ thể là **2 giờ** (`VideoTokenService.EXPIRATION`). `verify` chỉ kiểm tra chữ ký, hạn và `lessonId`, không hỏi DB. Đánh đổi này chấp nhận được, vì người đó chỉ xem tiếp được đúng một bài mà họ vốn đã có quyền xem, và không gọi được API nào khác. ✅
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)
@@ -678,6 +694,19 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Sửa timing attack khi đăng nhập (chạy BCrypt với hash giả khi không có email).
 - Rate limit cho đăng nhập, đăng ký và chat.
 - Thông báo và email (nhắc lịch học, kết quả thi).
+- **Tạo tài khoản giảng viên qua email** (ý tưởng ngày 24/11, có thể làm sau 8/12 nếu còn thời gian dự phòng, khoảng 8–10 giờ):
+  - Admin chỉ nhập họ tên và email.
+  - Hệ thống gửi **link đặt mật khẩu dùng một lần**: token ngẫu nhiên, lưu bản băm, hết hạn sau 24 giờ.
+  - **Không gửi mật khẩu nguyên văn**, vì ai đọc được hộp thư là vào được tài khoản.
+  - Dùng chung cơ chế với **quên mật khẩu**; làm kèm API và trang **đổi mật khẩu** (hiện chưa có).
+- **Quên mật khẩu** (ý tưởng ngày 24/11, làm chung với mục trên):
+  - Gửi **mã 6 số hoặc link** qua email, hết hạn sau 15 phút, dùng một lần, lưu bản băm. Người dùng nhập mã cùng mật khẩu mới trên trang đặt lại mật khẩu.
+  - **Không thay mật khẩu cũ** bằng mật khẩu một lần. Nếu thay, bất kỳ ai nhập email của nạn nhân là khóa được nạn nhân ra ngoài. Mật khẩu cũ vẫn dùng được cho đến khi đặt mật khẩu mới.
+  - Luôn trả về cùng một câu thông báo, dù email có tồn tại hay không, để chống dò email đã đăng ký.
+  - Giới hạn số lần gửi theo email; chỉ cho nhập sai mã khoảng 5 lần.
+  - Đặt lại thành công thì nên thu hồi các phiên đăng nhập cũ (cần refresh token, đã có trong backlog).
+  - Gửi mail qua `spring-boot-starter-mail` và Gmail SMTP, App Password để trong `.env`.
+  - Cần xử lý trường hợp gửi mail thất bại (gửi lại link).
 
 **Khóa học**
 - Giỏ hàng, mã giảm giá.

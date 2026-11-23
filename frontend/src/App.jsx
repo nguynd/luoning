@@ -2,8 +2,10 @@ import { Route, Routes } from 'react-router-dom'
 import Header from './components/Header'
 import RequireRole from './components/RequireRole'
 import CourseDetailPage from './pages/CourseDetailPage'
+import AdminUsersPage from './pages/AdminUsersPage'
 import AdminReviewPage from './pages/AdminReviewPage'
 import CourseListPage from './pages/CourseListPage'
+import CourseStudentsPage from './pages/CourseStudentsPage'
 import ExamConfigPage from './pages/ExamConfigPage'
 import InstructorCourseEditPage from './pages/InstructorCourseEditPage'
 import InstructorDashboardPage from './pages/InstructorDashboardPage'
@@ -38,10 +40,12 @@ function App() {
           <Route path="/instructor/courses/:courseId" element={<InstructorCourseEditPage />} />
           <Route path="/instructor/courses/:courseId/questions" element={<QuestionBankPage />} />
           <Route path="/instructor/courses/:courseId/exams" element={<ExamConfigPage />} />
+          <Route path="/instructor/courses/:courseId/students" element={<CourseStudentsPage />} />
         </Route>
 
         <Route element={<RequireRole roles={['ADMIN']} />}>
           <Route path="/admin/reviews" element={<AdminReviewPage />} />
+          <Route path="/admin/users" element={<AdminUsersPage />} />
         </Route>
 
         {/* Khong khop route nao o tren */}
