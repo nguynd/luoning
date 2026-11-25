@@ -28,3 +28,18 @@ export function formatTotalDuration(seconds) {
   }
   return minutes === 0 ? `${hours} giờ` : `${hours} giờ ${minutes} phút`
 }
+
+// "2026-11-25T13:00:00Z" -> "20:00 25/11/2026" (gio cua trinh duyet, VN la UTC+7)
+export function formatDateTime(isoString) {
+  return new Date(isoString).toLocaleString('vi-VN', {
+    hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric',
+  })
+}
+
+// Instant (UTC) -> gia tri cho <input type="datetime-local"> theo GIO DIA PHUONG: "2026-11-25T20:00".
+// Khong dung toISOString().slice(0, 16): ra gio UTC -> o input lech 7 tieng
+export function toLocalInputValue(isoString) {
+  const date = new Date(isoString)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}

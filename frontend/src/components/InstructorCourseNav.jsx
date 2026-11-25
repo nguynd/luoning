@@ -10,6 +10,7 @@ function InstructorCourseNav({ course }) {
     { to: `${base}/questions`, label: 'Ngân hàng câu hỏi' },
     { to: `${base}/exams`, label: 'Đề thi' },
     { to: `${base}/students`, label: 'Học viên' },
+    { to: `${base}/live`, label: 'Lớp trực tuyến' },
   ]
 
   return (

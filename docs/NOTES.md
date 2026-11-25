@@ -110,6 +110,8 @@ Cập nhật lần cuối: 19/11/2026.
 - **API sửa bài học:** `videoUrl` và `durationSeconds` nếu là `null` thì giữ nguyên. Trước đây gán thẳng nên đổi tên bài là mất link video (cùng loại lỗi với `description` của khóa học).
 - **Ô nhập số:** lưu giá trị trong state dạng **chuỗi**, chỉ đổi sang số khi gửi đi. Nếu lưu dạng số thì xóa trắng ô để gõ lại sẽ bị ép ngay thành `0`.
 - **Cấu hình đề thi có thể "hỏng" sau khi lưu:** giảng viên xóa bớt câu hỏi thì cấu hình cũ cần nhiều câu hơn số ngân hàng còn lại, và học viên bấm "Bắt đầu" sẽ gặp 409. Trang đề thi so sánh cấu hình đã lưu với số câu khả dụng và cảnh báo trước.
+- **Ô `datetime-local` không có múi giờ:** giá trị kiểu `"2026-11-25T20:00"` được hiểu là **giờ địa phương**. Khi gửi lên server thì dùng `new Date(value).toISOString()` để đổi sang UTC. Khi điền ngược vào ô thì **không dùng `toISOString().slice(0, 16)`**, vì cách đó ra giờ UTC và ô sẽ lệch 7 tiếng. Phải tự ghép chuỗi từ `getHours()` và các hàm tương tự (`toLocalInputValue`).
+- **API trả 403 chưa chắc đã chặn đúng người:** `GET /live/sessions` cho cả học viên đã đăng ký gọi, nên trang quản lý buổi học phải tự kiểm tra `course.instructorId === user.id`. Khác với trang câu hỏi và đề thi, nơi API đã trả 403 cho mọi người không phải chủ khóa.
 
 ### 1.8. Tiến độ học
 - **Một dòng `lesson_progress` cho mỗi cặp (enrollment, bài).**
@@ -685,6 +687,14 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Bạn trả lời: vẫn xem được, vì video token riêng không kiểm tra trạng thái khóa, cho tới khi video token hết hạn.
 - Đáp án: đúng. Con số cụ thể là **2 giờ** (`VideoTokenService.EXPIRATION`). `verify` chỉ kiểm tra chữ ký, hạn và `lessonId`, không hỏi DB. Đánh đổi này chấp nhận được, vì người đó chỉ xem tiếp được đúng một bài mà họ vốn đã có quyền xem, và không gọi được API nào khác. ✅
 
+**120. Lưu `scheduledAt` theo UTC giúp gì cho học viên ở múi giờ khác?**
+- Bạn trả lời: giúp hệ thống xử lý giờ dễ hơn, vì giờ sẽ được hiển thị theo khu vực của trình duyệt.
+- Đáp án: đúng. `Instant` là **một thời điểm tuyệt đối, giống nhau ở mọi nơi**. Chỉ khi hiển thị, trình duyệt mới đổi sang giờ của người xem: 20:00 ở Việt Nam hiện là 22:00 ở Nhật. Nếu lưu `"20:00"` mà không kèm múi giờ, server không biết đó là 20:00 ở đâu. Quy tắc: **lưu và truyền bằng UTC, chỉ đổi sang giờ địa phương ở bước hiển thị.** ✅
+
+**121. Có nên chặn giảng viên bắt đầu buổi học sớm hơn lịch không?**
+- Bạn trả lời: không, vì bắt đầu sớm cho giảng viên thời gian chuẩn bị thiết bị và chờ học viên vào lớp.
+- Đáp án: đúng. Bắt đầu sớm cũng **không làm buổi học bị cắt ngắn**: giờ tự kết thúc tính từ `startedAt` cộng thời lượng cộng 30 phút dự phòng, không tính từ `scheduledAt`. Nếu muốn chặt hơn, có thể chỉ cho bắt đầu sớm tối đa khoảng 30 phút, để tránh bấm nhầm một buổi của tuần sau. ✅
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)
@@ -699,7 +709,7 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
   - Hệ thống gửi **link đặt mật khẩu dùng một lần**: token ngẫu nhiên, lưu bản băm, hết hạn sau 24 giờ.
   - **Không gửi mật khẩu nguyên văn**, vì ai đọc được hộp thư là vào được tài khoản.
   - Dùng chung cơ chế với **quên mật khẩu**; làm kèm API và trang **đổi mật khẩu** (hiện chưa có).
-- **Quên mật khẩu** (ý tưởng ngày 24/11, làm chung với mục trên):
+- **Quên mật khẩu** (ý tưởng ngày 24/11, làm chung với mục trên; cả hai khoảng 10–12 giờ):
   - Gửi **mã 6 số hoặc link** qua email, hết hạn sau 15 phút, dùng một lần, lưu bản băm. Người dùng nhập mã cùng mật khẩu mới trên trang đặt lại mật khẩu.
   - **Không thay mật khẩu cũ** bằng mật khẩu một lần. Nếu thay, bất kỳ ai nhập email của nạn nhân là khóa được nạn nhân ra ngoài. Mật khẩu cũ vẫn dùng được cho đến khi đặt mật khẩu mới.
   - Luôn trả về cùng một câu thông báo, dù email có tồn tại hay không, để chống dò email đã đăng ký.

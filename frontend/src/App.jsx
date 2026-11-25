@@ -9,6 +9,7 @@ import CourseStudentsPage from './pages/CourseStudentsPage'
 import ExamConfigPage from './pages/ExamConfigPage'
 import InstructorCourseEditPage from './pages/InstructorCourseEditPage'
 import InstructorDashboardPage from './pages/InstructorDashboardPage'
+import LiveSessionsPage from './pages/LiveSessionsPage'
 import LessonPage from './pages/LessonPage'
 import LoginPage from './pages/LoginPage'
 import MyCoursesPage from './pages/MyCoursesPage'
@@ -41,6 +42,7 @@ function App() {
           <Route path="/instructor/courses/:courseId/questions" element={<QuestionBankPage />} />
           <Route path="/instructor/courses/:courseId/exams" element={<ExamConfigPage />} />
           <Route path="/instructor/courses/:courseId/students" element={<CourseStudentsPage />} />
+          <Route path="/instructor/courses/:courseId/live" element={<LiveSessionsPage />} />
         </Route>
 
         <Route element={<RequireRole roles={['ADMIN']} />}>
