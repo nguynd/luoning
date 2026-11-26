@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import client from '../api/client'
 import CourseThumbnail from '../components/CourseThumbnail'
+import CourseExamsSection from '../components/CourseExamsSection'
 import ErrorAlert from '../components/ErrorAlert'
+import LiveScheduleSection from '../components/LiveScheduleSection'
 import ProgressBar from '../components/ProgressBar'
 import ReasonForm from '../components/ReasonForm'
 import { useAuth } from '../context/AuthContext'
@@ -307,6 +309,11 @@ function CourseDetailPage() {
 
         {/* ===== Cot trai: noi dung ===== */}
         <div className="min-w-0 lg:order-1">
+          {/* Dat tren cung: buoi dang LIVE la viec gap nhat cua hoc vien */}
+          {(enrolled || isOwner) && <LiveScheduleSection courseId={course.id} basePath={basePath} isOwner={isOwner} />}
+          {/* API tong quan bai thi dua tren enrollment -> chi hoc vien da dang ky */}
+          {enrolled && <CourseExamsSection courseId={course.id} basePath={basePath} />}
+
           {course.learningOutcomes.length > 0 && (
             <Section title="Bạn sẽ học được gì">
               <CheckList items={course.learningOutcomes} />

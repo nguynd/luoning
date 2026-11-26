@@ -16,6 +16,7 @@ function toForm(config) {
     level2Count: String(config.level2Count),
     level3Count: String(config.level3Count),
     durationMinutes: String(config.durationMinutes),
+    minProgressPercent: String(config.minProgressPercent),
     open: config.open,
   }
 }
@@ -52,6 +53,7 @@ function ExamConfigForm({ courseId, examType, title, initialConfig }) {
         level2Count: Number(form.level2Count) || 0,
         level3Count: Number(form.level3Count) || 0,
         durationMinutes: Number(form.durationMinutes) || 0,
+        minProgressPercent: Number(form.minProgressPercent) || 0,
         open: form.open,
       })
       setConfig(response.data)
@@ -116,7 +118,20 @@ function ExamConfigForm({ courseId, examType, title, initialConfig }) {
             onChange={(event) => setField('durationMinutes', event.target.value)}
           />
         </label>
-        <div className="flex items-end sm:col-span-2">
+        <label className="block text-sm font-medium">
+          Tiến độ học tối thiểu (%)
+          <input
+            className={inputClass}
+            type="number"
+            min="0"
+            max="100"
+            required
+            value={form.minProgressPercent}
+            onChange={(event) => setField('minProgressPercent', event.target.value)}
+          />
+          <span className={`mt-1 block text-xs font-normal ${mutedTextClass}`}>0 = không yêu cầu</span>
+        </label>
+        <div className="flex items-end">
           <label className="flex cursor-pointer items-center gap-2 pb-2.5 text-sm">
             <input type="checkbox" checked={form.open} onChange={(event) => setField('open', event.target.checked)} />
             Mở đề cho học viên làm bài

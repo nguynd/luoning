@@ -24,8 +24,8 @@ function InstructorCourseNav({ course }) {
           Xem trang khóa học →
         </Link>
       </div>
-      {/* overflow-x-auto: man hinh dien thoai hep -> vuot ngang thay vi vo dong */}
-      <nav className="mt-4 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-700">
+      {/* overflow-x-auto: man hinh hep -> vuot ngang. overflow-y-hidden: -mb-px cua tab lam tran 1px -> hien thanh cuon doc */}
+      <nav className="mt-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 dark:border-slate-700">
         {tabs.map((tab) => (
           <NavLink
             key={tab.to}

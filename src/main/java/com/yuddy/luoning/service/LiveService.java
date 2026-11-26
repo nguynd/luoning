@@ -2,6 +2,7 @@ package com.yuddy.luoning.service;
 
 import com.yuddy.luoning.dto.LiveSessionRequest;
 import com.yuddy.luoning.dto.LiveSessionResponse;
+import com.yuddy.luoning.dto.LiveSessionTimeResponse;
 import com.yuddy.luoning.dto.LiveTokenResponse;
 import com.yuddy.luoning.entity.Course;
 import com.yuddy.luoning.entity.LiveSession;
@@ -14,6 +15,7 @@ import com.yuddy.luoning.security.LiveKitTokenService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -24,12 +26,16 @@ import java.util.List;
 @Service
 public class LiveService {
 
+    // Kenh LiveKit bao thay doi cua buoi hoc (gia han); chat dung kenh "chat"
+    public static final String SESSION_TOPIC = "session";
+
     private final CourseService courseService;
     private final UserService userService;
     private final EnrollmentRepository enrollmentRepository;
     private final LiveSessionRepository liveSessionRepository;
     private final LiveKitTokenService liveKitTokenService;
     private final LiveKitRoomClient liveKitRoomClient;
+    private final JsonMapper jsonMapper;
     private final String serverUrl;
     private final Duration autoEndGrace;
 
@@ -39,6 +45,7 @@ public class LiveService {
             LiveSessionRepository liveSessionRepository,
             LiveKitTokenService liveKitTokenService,
             LiveKitRoomClient liveKitRoomClient,
+            JsonMapper jsonMapper,
             @Value("${app.livekit.url}") String serverUrl,
             @Value("${app.live.auto-end-grace-minutes:30}") long autoEndGraceMinutes) {
         this.courseService = courseService;
@@ -47,6 +54,7 @@ public class LiveService {
         this.liveSessionRepository = liveSessionRepository;
         this.liveKitTokenService = liveKitTokenService;
         this.liveKitRoomClient = liveKitRoomClient;
+        this.jsonMapper = jsonMapper;
         this.serverUrl = serverUrl;
         this.autoEndGrace = Duration.ofMinutes(autoEndGraceMinutes);
     }
@@ -75,7 +83,8 @@ public class LiveService {
         // identity phai duy nhat trong phong: dung id (ten co the trung nhau)
         String token = liveKitTokenService.createToken("user-" + userId, user.getFullName(),
                 session.getRoomName(), isInstructor);
-        return new LiveTokenResponse(serverUrl, session.getRoomName(), token, isInstructor);
+        return new LiveTokenResponse(serverUrl, session.getRoomName(), token, isInstructor,
+                session.getDurationMinutes(), session.getAutoEndAt(autoEndGrace));
     }
 
     // ---------- Chi giang vien cua khoa ----------
@@ -130,6 +139,28 @@ public class LiveService {
         // Token LiveKit chi kiem tra luc vao phong -> phai chu dong dong phong de dua moi nguoi ra
         liveKitRoomClient.deleteRoomAfterCommit(session.getRoomName());
         return new LiveSessionResponse(session);
+    }
+
+    // Gia han buoi dang dien ra (L5b). Tong thoi luong khong qua MAX (giong luc tao buoi) -> phong
+    // khong mo mai. Bao ca phong qua LiveKit SAU KHI commit de canh bao "sap dong" cap nhat ngay
+    @Transactional
+    public LiveSessionTimeResponse extendSession(Long courseId, Long sessionId, int minutes, Long userId) {
+        courseService.findOwnedCourse(courseId, userId);
+        LiveSession session = findSession(courseId, sessionId);
+        // isLive: con dang LIVE va CHUA qua gio (tac vu ngam co the chua kip dong)
+        if (!isLive(session)) {
+            throw ApiException.conflict("Buoi hoc khong o trang thai dang dien ra");
+        }
+        int newDuration = session.getDurationMinutes() + minutes;
+        if (newDuration > LiveSession.MAX_DURATION_MINUTES) {
+            throw ApiException.badRequest("Tong thoi luong buoi hoc toi da " + LiveSession.MAX_DURATION_MINUTES
+                    + " phut (hien tai " + session.getDurationMinutes() + " phut)");
+        }
+        session.setDurationMinutes(newDuration);
+
+        LiveSessionTimeResponse response = new LiveSessionTimeResponse(newDuration, session.getAutoEndAt(autoEndGrace));
+        liveKitRoomClient.sendDataAfterCommit(session.getRoomName(), SESSION_TOPIC, jsonMapper.writeValueAsBytes(response));
+        return response;
     }
 
     // ---------- Dung chung voi ChatService ----------

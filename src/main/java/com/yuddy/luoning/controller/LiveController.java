@@ -1,7 +1,9 @@
 package com.yuddy.luoning.controller;
 
+import com.yuddy.luoning.dto.ExtendSessionRequest;
 import com.yuddy.luoning.dto.LiveSessionRequest;
 import com.yuddy.luoning.dto.LiveSessionResponse;
+import com.yuddy.luoning.dto.LiveSessionTimeResponse;
 import com.yuddy.luoning.dto.LiveTokenResponse;
 import com.yuddy.luoning.security.CurrentUser;
 import com.yuddy.luoning.service.LiveService;
@@ -67,6 +69,13 @@ public class LiveController {
     public LiveSessionResponse endSession(@PathVariable Long courseId, @PathVariable Long sessionId,
             @AuthenticationPrincipal Jwt jwt) {
         return liveService.endSession(courseId, sessionId, CurrentUser.id(jwt));
+    }
+
+    // Gia han buoi dang dien ra: { "minutes": 15 }
+    @PostMapping("/{sessionId}/extend")
+    public LiveSessionTimeResponse extendSession(@PathVariable Long courseId, @PathVariable Long sessionId,
+            @Valid @RequestBody ExtendSessionRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return liveService.extendSession(courseId, sessionId, request.minutes(), CurrentUser.id(jwt));
     }
 
     // POST vi moi lan goi tao ra mot token moi

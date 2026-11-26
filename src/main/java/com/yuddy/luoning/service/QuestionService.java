@@ -37,4 +37,12 @@ public class QuestionService {
                 .orElseThrow(() -> ApiException.notFound("Khong tim thay cau hoi"));
         questionRepository.delete(question);
     }
+
+    // Xoa CA ngan hang cua khoa trong 1 cau DELETE (vd. nhap nham file, muon nhap lai tu dau).
+    // Bai thi cu van con (ban chup). Tra ve so cau da xoa
+    @Transactional
+    public int deleteAllQuestions(Long courseId, Long userId) {
+        courseService.findOwnedCourse(courseId, userId);
+        return questionRepository.deleteByCourseId(courseId);
+    }
 }

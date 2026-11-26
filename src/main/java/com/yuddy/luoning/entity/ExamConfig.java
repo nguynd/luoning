@@ -42,6 +42,10 @@ public class ExamConfig {
     // false: hoc vien chua duoc bat dau thi
     private boolean open;
 
+    // Hoc vien phai hoc toi thieu bao nhieu % khoa moi duoc lam de nay (0 = khong yeu cau).
+    // Integer (cho phep null): ddl-auto them cot vao bang DA CO dong -> cot NOT NULL se loi; null = 0
+    private Integer minProgressPercent;
+
     public ExamConfig() {
     }
 
@@ -114,5 +118,13 @@ public class ExamConfig {
 
     public void setOpen(boolean open) {
         this.open = open;
+    }
+
+    public int getMinProgressPercent() {
+        return minProgressPercent == null ? 0 : minProgressPercent;
+    }
+
+    public void setMinProgressPercent(int minProgressPercent) {
+        this.minProgressPercent = minProgressPercent;
     }
 }

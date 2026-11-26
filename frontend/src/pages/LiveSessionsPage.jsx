@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import client from '../api/client'
 import ErrorAlert from '../components/ErrorAlert'
 import InstructorCourseNav from '../components/InstructorCourseNav'
@@ -177,6 +177,11 @@ function LiveSessionsPage() {
                             Xóa
                           </button>
                         </>
+                      )}
+                      {session.status === 'LIVE' && (
+                        <Link className={`${primaryButtonClass} px-3 py-1.5 text-sm`} to={`/courses/${courseId}/live/${session.id}`}>
+                          Vào lớp
+                        </Link>
                       )}
                       {session.status === 'LIVE' && (
                         <button className={`${dangerButtonClass} text-sm`} type="button" disabled={busy}

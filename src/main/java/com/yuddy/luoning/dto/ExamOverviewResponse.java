@@ -18,7 +18,9 @@ public record ExamOverviewResponse(
         Double score,
         Long remainingSeconds,
         int attemptCount,
-        Double bestScore) {
+        Double bestScore,
+        int minProgressPercent, // yeu cau cua giang vien (0 = khong yeu cau)
+        int progressPercent) { // tien do hien tai cua hoc vien -> giao dien bao "can hoc them"
 
     public enum Status {
         NOT_STARTED, // chua thi lan nao: nut "Bat dau thi" (neu open)
@@ -28,21 +30,22 @@ public record ExamOverviewResponse(
 
     // config va attempt (luot moi nhat) co the null (chua cau hinh / chua thi)
     public static ExamOverviewResponse of(ExamType examType, ExamConfig config, ExamAttempt attempt,
-            int attemptCount, Double bestScore) {
+            int attemptCount, Double bestScore, int progressPercent) {
+        int minProgress = config != null ? config.getMinProgressPercent() : 0;
         boolean open = config != null && config.isOpen();
         Integer duration = config != null ? config.getDurationMinutes() : null;
 
         if (attempt == null) {
             int total = config != null ? config.getTotalQuestions() : 0;
             return new ExamOverviewResponse(examType, open, duration, total, Status.NOT_STARTED, null, null,
-                    attemptCount, bestScore);
+                    attemptCount, bestScore, minProgress, progressPercent);
         }
         if (attempt.isSubmitted()) {
             return new ExamOverviewResponse(examType, open, duration, attempt.getTotalQuestions(),
-                    Status.SUBMITTED, attempt.getScore(), null, attemptCount, bestScore);
+                    Status.SUBMITTED, attempt.getScore(), null, attemptCount, bestScore, minProgress, progressPercent);
         }
         long remaining = Math.max(0, Duration.between(Instant.now(), attempt.getDeadline()).getSeconds());
         return new ExamOverviewResponse(examType, open, duration, attempt.getTotalQuestions(),
-                Status.IN_PROGRESS, null, remaining, attemptCount, bestScore);
+                Status.IN_PROGRESS, null, remaining, attemptCount, bestScore, minProgress, progressPercent);
     }
 }

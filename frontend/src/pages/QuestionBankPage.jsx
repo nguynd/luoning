@@ -98,6 +98,27 @@ function QuestionBankPage() {
     }
   }
 
+  // Xoa ca ngan hang (vd. nhap nham file). Xac nhan 2 buoc vi khong hoan tac duoc
+  async function handleDeleteAll() {
+    const typed = window.prompt(
+      `Xóa TẤT CẢ ${questions.length} câu hỏi của khóa này? Không hoàn tác được.\n`
+      + 'Bài thi học viên đã làm vẫn giữ nguyên, nhưng đề đang mở sẽ không bắt đầu được cho tới khi nhập lại câu hỏi.\n\n'
+      + 'Gõ XOA để xác nhận:',
+    )
+    if (typed?.trim().toUpperCase() !== 'XOA') {
+      return
+    }
+    setError(null)
+    setResult(null)
+    try {
+      await client.delete(`/courses/${courseId}/questions`)
+      setQuestions([])
+      setOpenId(null)
+    } catch (err) {
+      setError(err)
+    }
+  }
+
   const midterm = countByExam(questions, 'MIDTERM')
   const final = countByExam(questions, 'FINAL')
 
@@ -149,7 +170,14 @@ function QuestionBankPage() {
       </section>
 
       <section className={cardClass}>
-        <h2 className="mb-4 text-lg font-semibold">Danh sách câu hỏi ({questions.length})</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Danh sách câu hỏi ({questions.length})</h2>
+          {questions.length > 0 && (
+            <button className={`${dangerButtonClass} text-sm`} type="button" onClick={handleDeleteAll}>
+              Xóa tất cả
+            </button>
+          )}
+        </div>
         {questions.length === 0 && <p className={mutedTextClass}>Chưa có câu hỏi nào. Tải file mẫu, điền rồi nhập vào.</p>}
         <ul className="divide-y divide-slate-200 dark:divide-slate-700">
           {questions.map((question) => (

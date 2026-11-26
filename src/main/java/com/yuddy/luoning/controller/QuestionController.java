@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 // Ngan hang cau hoi cua mot khoa hoc, chi giang vien cua khoa
 @RestController
@@ -43,6 +44,12 @@ public class QuestionController {
     public void deleteQuestion(@PathVariable Long courseId, @PathVariable Long questionId,
             @AuthenticationPrincipal Jwt jwt) {
         questionService.deleteQuestion(courseId, questionId, CurrentUser.id(jwt));
+    }
+
+    // Xoa ca ngan hang: { "deleted": 12 }
+    @DeleteMapping
+    public Map<String, Integer> deleteAllQuestions(@PathVariable Long courseId, @AuthenticationPrincipal Jwt jwt) {
+        return Map.of("deleted", questionService.deleteAllQuestions(courseId, CurrentUser.id(jwt)));
     }
 
     // form-data: file = <file .xlsx>; loai de nam o cot L cua tung cau

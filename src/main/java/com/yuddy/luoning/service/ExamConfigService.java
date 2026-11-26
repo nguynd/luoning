@@ -72,6 +72,7 @@ public class ExamConfigService {
         config.setLevel3Count(wanted[2]);
         config.setDurationMinutes(request.durationMinutes());
         config.setOpen(request.open());
+        config.setMinProgressPercent(request.minProgressPercent());
         examConfigRepository.save(config);
 
         return new ExamConfigResponse(config, available);

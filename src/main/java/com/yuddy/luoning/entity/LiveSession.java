@@ -20,6 +20,9 @@ import java.time.Instant;
 @Table(name = "live_sessions")
 public class LiveSession {
 
+    // Tong thoi luong toi da (ca khi tao lan khi gia han); trung @Max cua LiveSessionRequest
+    public static final int MAX_DURATION_MINUTES = 480;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

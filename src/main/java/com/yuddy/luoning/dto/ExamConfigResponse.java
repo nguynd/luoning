@@ -12,13 +12,14 @@ public record ExamConfigResponse(
         int totalQuestions,
         int durationMinutes,
         boolean open,
+        int minProgressPercent,
         long availableLevel1,
         long availableLevel2,
         long availableLevel3) {
 
     public ExamConfigResponse(ExamConfig c, long[] available) {
         this(c.getExamType(), c.getLevel1Count(), c.getLevel2Count(), c.getLevel3Count(),
-                c.getTotalQuestions(), c.getDurationMinutes(), c.isOpen(),
+                c.getTotalQuestions(), c.getDurationMinutes(), c.isOpen(), c.getMinProgressPercent(),
                 available[0], available[1], available[2]);
     }
 }

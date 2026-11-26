@@ -74,6 +74,17 @@ Cập nhật lần cuối: 19/11/2026.
 - `GRACE_SECONDS = 30` khi nộp bài: chấp nhận cho thêm khoảng 1% thời gian, đổi lại không ai mất bài vì mạng chậm.
 - Ngân hàng câu hỏi nên có **gấp 2–3 lần** số câu cần cho mỗi mức độ, để đề đa dạng khi làm lại.
 - `orElseGet(() -> ...)` chỉ tạo object khi cần. `orElse(new ...)` thì **luôn** tạo, kể cả khi đã có giá trị.
+- **Giao diện làm bài (F4a):**
+  - `POST /attempts` làm **đồng hồ bắt đầu chạy**, và nếu lượt trước đã nộp thì **mở luôn lượt mới**. Vì vậy trang làm bài **không tự gọi POST khi vừa mở trang**: nó đọc tổng quan (GET) trước, chỉ tự vào lại khi `status = IN_PROGRESS`; các trường hợp còn lại phải chờ học viên bấm "Bắt đầu". Nếu không làm vậy, học viên F5 trang kết quả là bị mở lượt mới ngoài ý muốn.
+  - Đồng hồ tính `endAt = Date.now() + remainingSeconds` của **server**, nên không phụ thuộc giờ trên máy học viên. Đồng hồ là một component riêng, mỗi giây chỉ component đó render lại.
+  - Phân biệt câu **đã chọn nhưng chưa lưu** (màu vàng) với câu **đã lưu** (màu teal). Khi hết giờ, hệ thống cố lưu nốt các câu chưa lưu (server còn nhận thêm 30 giây) rồi mới tự nộp. Còn câu chưa lưu mà đóng tab thì trình duyệt hỏi lại (`beforeunload`).
+- **Yêu cầu tiến độ tối thiểu trước khi làm bài** (thêm ngày 26/11 theo yêu cầu của bạn):
+  - `ExamConfig.minProgressPercent` (0–100, 0 là không yêu cầu). Cột dùng kiểu **`Integer` cho phép null**, vì `ddl-auto` thêm cột vào bảng đã có dữ liệu; cột `int` NOT NULL sẽ báo lỗi (cùng bài học với `watched_seconds`). Getter trả null thành 0.
+  - Tiến độ được tính bằng **`ProgressCalculator`**, nên giống hệt con số học viên thấy ở "Khóa học của tôi". Nếu viết công thức riêng thì sẽ có lúc học viên thấy 80% mà vẫn bị báo "chưa đủ 80%".
+  - **Chỉ chặn khi mở lượt mới.** Lượt đang làm dở đã được trả về từ trước, nên giảng viên tăng yêu cầu giữa chừng cũng không làm mất bài đang làm.
+  - Kiểm tra tiến độ nằm **sau** kiểm tra đề có mở không: đề đang đóng thì báo "Đề chưa mở" trước, rõ ràng hơn.
+
+  - **Hiển thị cả đề trên một trang** (theo yêu cầu của bạn ngày 26/11), chia trang 20 câu mỗi trang. Bấm số ở danh sách câu thì cuộn tới câu đó. Nếu câu nằm ở **trang khác**: ghi id vào ref, đổi trang, rồi effect `[page]` mới cuộn, vì lúc bấm thì thẻ của câu đó chưa có trên trang. `scroll-mt-24` giúp thanh đồng hồ dính ở trên không che mất đầu câu.
 
 ### 1.6. Lớp học trực tuyến (LiveKit)
 - **Token LiveKit chỉ được kiểm tra lúc kết nối.** Muốn đá mọi người ra thì gọi `DeleteRoom`.
@@ -85,6 +96,37 @@ Cập nhật lần cuối: 19/11/2026.
   2. Thêm địa chỉ đó vào CORS.
   3. Mở firewall cho cổng 7880, 7881, 7882/UDP.
   4. Dùng **HTTPS** nếu cần bật camera hoặc mic.
+- **Frontend live (L2):**
+  - **Trình duyệt chặn tự phát âm thanh** khi người dùng chưa bấm gì trên trang. Phải theo dõi `room.canPlaybackAudio`, hiện nút "Bật âm thanh", rồi gọi `room.startAudio()` **trong sự kiện click**.
+  - `DisconnectReason.UNKNOWN_REASON` có giá trị là **0**, tức là falsy. Phải kiểm tra bằng `endReason !== null`, không dùng `if (endReason)`.
+  - **Mỗi sự kiện, đọc lại toàn bộ trạng thái phòng** (`takeSnapshot`) thay vì cộng trừ từng track. Cách này đơn giản hơn và không bị lệch trạng thái.
+  - Khi rời trang, **gỡ listener trước rồi mới `disconnect()`**. Nếu làm ngược lại, việc tự ngắt kết nối sẽ bị báo nhầm là "buổi học đã kết thúc".
+  - Cùng một người mở hai tab thì tab cũ bị ngắt (`DUPLICATE_IDENTITY`), vì identity trong token là `user-{id}`.
+  - `livekit-client` rất nặng (khoảng 550 kB). Dùng `React.lazy` để chỉ tải khi vào lớp.
+  - Kiểm tra nhanh token có hợp lệ không: `GET http://localhost:7880/rtc/validate?access_token=...` trả về `success`.
+- **Chat trong lớp (L3):**
+  - Một tin có thể đến **2 lần**: từ response của POST (người gửi) và từ gói tin LiveKit (cả phòng). Lịch sử tải về cũng có thể trùng với tin vừa đến. Vì vậy **gộp theo `id`**, rồi sắp xếp theo `id`.
+  - **Tải lại lịch sử mỗi lần (kết nối lại)** để bù những tin bị lỡ trong lúc mất mạng. Việc gộp theo `id` giúp tải lại bao nhiêu lần cũng không bị trùng.
+  - Bỏ qua gói tin có `participant`: token đặt `canPublishData=false` nên **chỉ server gửi được**. Gói tin đến từ một người trong phòng là bất thường.
+  - Callback `onChat` để trong `useRef`. Nếu đặt vào danh sách phụ thuộc của effect, mỗi lần render effect sẽ **ngắt kết nối rồi vào lại phòng**.
+  - Khi người dùng đang cuộn lên đọc tin cũ thì **không tự cuộn xuống** lúc có tin mới; tự gửi tin thì luôn cuộn xuống.
+  - Khung chat cao bằng cột video: bọc trong `relative` và `absolute inset-0`, để danh sách tin dài **không kéo giãn** cả hàng lưới.
+  - `SendData` chạy **đồng bộ** trong request POST. Phòng LiveKit chưa có ai (test bằng script) thì chờ khoảng 3 giây rồi trả 503. Trong thực tế người gửi luôn ở trong phòng nên rất nhanh. Nếu muốn chắc chắn hơn, có thể chuyển sang `@Async` (xem hướng phát triển).
+- **Chia sẻ màn hình (L4):**
+  - Màn hình chia sẻ là **một track riêng** (`Track.Source.ScreenShare`), nằm song song với camera. Token của giảng viên phải cho phép nguồn `screen_share` và `screen_share_audio`.
+  - **Không bao giờ lật màn hình chia sẻ.** Nếu lật, chữ trên slide bị ngược. Chỉ lật camera của giảng viên.
+  - Bấm "Hủy" ở hộp chọn màn hình sẽ ném ra `NotAllowedError`. Đây không phải lỗi, nên không hiện thông báo.
+  - Giảng viên bấm "Dừng chia sẻ" trên thanh của trình duyệt thì LiveKit tự gỡ track (`LocalTrackUnpublished`), giao diện tự cập nhật.
+  - Trình duyệt trên điện thoại không có `getDisplayMedia`, nên ẩn nút chia sẻ.
+  - Chia sẻ **chính tab đang mở lớp học** sẽ tạo hiệu ứng "gương trong gương". Nên chia sẻ cửa sổ hoặc tab khác.
+- **Tình huống biên của live (L5):**
+  - Học viên phân biệt được "giảng viên **vắng mặt**" (chưa vào lớp, rớt mạng, đóng tab) với "giảng viên **tắt camera**", bằng cách kiểm tra có người nào trong phòng có `permissions.canPublish` hay không, vì chỉ giảng viên có quyền phát.
+  - Cảnh báo **10 phút trước khi phòng tự đóng**. API token trả thêm `autoEndAt` (thời điểm bắt đầu + thời lượng + 30 phút), do backend tính; frontend **không tự viết lại** con số 30 phút.
+  - Đồng hồ đếm ngược nằm trong một **component nhỏ riêng**, nên mỗi 15 giây chỉ component đó render lại, không phải cả trang video.
+  - Token LiveKit có hạn 6 giờ, nhưng khi đang kết nối thì **LiveKit server tự cấp lại token** cho client. Hết hạn chỉ thành vấn đề khi phải vào lại từ đầu, và lúc đó nút "Vào lại lớp" đã xin token mới.
+  - **Gia hạn (L5b):** `POST /extend { minutes }` cho phép 15–60 phút mỗi lần, tổng thời lượng không quá 480 phút (`LiveSession.MAX_DURATION_MINUTES`, dùng chung với `@Max` của form tạo buổi). Sau khi commit, server phát gói tin topic `"session"` `{ durationMinutes, autoEndAt }`, nên **cảnh báo của cả lớp biến mất ngay**. Nếu không phát, học viên vẫn giữ `autoEndAt` cũ trong token và tiếp tục thấy cảnh báo sai.
+  - Giảng viên thấy cảnh báo từ mốc **15 phút**, kèm nút +15 / +30. Học viên thấy từ mốc 10 phút. Nút nào làm tổng thời lượng vượt 480 phút thì bị ẩn.
+  - **Chưa xử lý:** gọi `DeleteRoom` thất bại (LiveKit tạm lỗi) thì DB đã ghi buổi học kết thúc, nhưng người trong phòng vẫn xem tiếp được. Chat lúc đó trả 409.
 
 ### 1.7. Frontend (React)
 - **Trạng thái tìm kiếm lưu trên URL** (`q`, `category`, `page`): F5, nút Back và gửi link đều giữ đúng.
@@ -695,6 +737,54 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Bạn trả lời: không, vì bắt đầu sớm cho giảng viên thời gian chuẩn bị thiết bị và chờ học viên vào lớp.
 - Đáp án: đúng. Bắt đầu sớm cũng **không làm buổi học bị cắt ngắn**: giờ tự kết thúc tính từ `startedAt` cộng thời lượng cộng 30 phút dự phòng, không tính từ `scheduledAt`. Nếu muốn chặt hơn, có thể chỉ cho bắt đầu sớm tối đa khoảng 30 phút, để tránh bấm nhầm một buổi của tuần sau. ✅
 
+**122. Lịch học dùng polling 30 giây: có cách nào để server chủ động báo không, và vì sao polling vẫn ổn?**
+- Bạn trả lời: dùng WebSocket để server đẩy thông báo; polling vẫn ổn vì không cần cập nhật tức thời, dễ làm, không phải giữ kết nối.
+- Đáp án: đúng. Còn một lựa chọn nữa là **SSE (Server-Sent Events)**: một chiều từ server xuống, đơn giản hơn WebSocket. Về chi phí polling: 100 học viên mở trang thì khoảng 3 request mỗi giây, quá nhẹ. Chậm tối đa 30 giây trong một buổi học 60 phút là chấp nhận được. Khi đã vào phòng thì LiveKit giữ kết nối thời gian thực rồi. ✅
+
+**123. Vì sao API lấy token LiveKit dùng POST mà không dùng GET?**
+- Bạn trả lời: mỗi lần gọi tạo ra một token mới; GET chỉ nên dùng để đọc; tránh để token lộ trong URL, lịch sử trình duyệt hay log.
+- Đáp án: đúng ý chính, nhưng ý về URL chưa chính xác. Token nằm trong **phần thân của response**, nên dùng GET cũng không làm token lộ trên URL. Lý do thật là **GET có thể bị cache hoặc tải trước** (trình duyệt, proxy, prefetch), dẫn tới nhận lại một token cũ đã hết hạn, hoặc tạo token mà không ai bấm. POST thì không bao giờ bị cache và luôn chạy lại trên server. ✅
+
+**124. Vì sao camera chạy trên `http://localhost` nhưng bị chặn trên `http://<IP-server>`?**
+- Bạn trả lời: `getUserMedia` chỉ chạy trong secure context (HTTPS). `localhost` được trình duyệt coi là an toàn nên được miễn; IP thường qua HTTP thì không. Cách khắc phục là deploy bằng HTTPS.
+- Đáp án: đúng. Khi deploy, LiveKit cũng phải dùng `wss://` (WebSocket qua TLS), vì trang HTTPS không được gọi `ws://` (lỗi mixed content). ✅
+
+**125. Nếu gọi `room.disconnect()` trước rồi mới gỡ listener, người dùng thấy gì khi chuyển trang?**
+- Bạn trả lời: sự kiện ngắt kết nối vẫn chạy callback, cập nhật state và giao diện khi đang chuyển trang; gỡ trước thì tránh callback thừa, rò rỉ bộ nhớ và cập nhật component đã unmount.
+- Đáp án: đúng về cơ chế, nhưng thiếu **hậu quả cụ thể**. Callback `Disconnected` sẽ đặt `endReason`, nên trang lóe lên màn hình **"Mất kết nối tới lớp học. [Vào lại lớp]"** trước khi chuyển đi, như thể bị lỗi. Ghi chú thêm: từ React 18, gọi setState trên component đã unmount không còn báo warning nữa; vấn đề thật ở đây là **hiện sai thông báo**. ⚠️
+
+**126. Vì sao không cho học viên gửi chat thẳng qua LiveKit (`canPublishData=true`)?**
+- Bạn trả lời: backend cần kiểm soát nội dung và quyền gửi. Gửi thẳng thì khó kiểm tra quyền, trạng thái đăng ký, khó lưu DB, khó kiểm duyệt và chống spam tập trung.
+- Đáp án: đúng. Còn một ý quan trọng nữa là **giả mạo**: nội dung gói tin do trình duyệt tự tạo, nên học viên có thể tự ghi `senderName: "Giảng viên"` và `instructor: true`. Khi đi qua Spring, tên và vai trò được **lấy từ token và DB**, nên không giả được. Ngoài ra, tin không có `id` trong DB thì không gộp chống trùng được. ✅
+
+**127. Nếu phát tin qua LiveKit trước khi commit, rồi commit lỗi, thì sao?**
+- Bạn trả lời: cả lớp vẫn thấy tin dù chưa được lưu; F5 xong thì tin biến mất vì DB không có.
+- Đáp án: đúng, đây gọi là **"tin ma"**. Người gửi còn nhận lỗi 500 và thường bấm gửi lại, nên cả lớp thấy tin đó **hai lần**. Quy tắc: **chỉ báo ra ngoài (gửi mail, phát sự kiện, gọi API khác) sau khi đã lưu chắc chắn**, bằng `TransactionSynchronization.afterCommit` hoặc `@TransactionalEventListener(phase = AFTER_COMMIT)`. ✅
+
+**128. Vì sao camera và màn hình chia sẻ là hai track riêng, không ghép thành một hình trên máy giảng viên?**
+- Bạn trả lời: tiết kiệm băng thông (học viên có thể chỉ xem slide); hiển thị linh hoạt (phóng to slide mà không ảnh hưởng camera, bố trí hai khung độc lập).
+- Đáp án: đúng. Cụ thể trong dự án: nhờ `adaptiveStream`, ô camera nhỏ ở góc chỉ nhận **lớp chất lượng thấp** (simulcast), còn slide nhận chất lượng cao. Nếu ghép thành một hình thì cả hai buộc phải cùng chất lượng. Ghép hình còn tốn CPU của máy giảng viên, và mỗi loại nội dung không thể mã hóa theo cách phù hợp riêng (câu 129). Lưu ý: nút "ẩn camera" ở phía học viên **chưa làm**, chỉ là khả năng mà cách tách track cho phép. ✅
+
+**129. Vì sao màn hình chia sẻ dùng độ phân giải cao nhưng ít khung hình, còn camera thì ngược lại?**
+- Bạn trả lời: slide chủ yếu là chữ và hình tĩnh, cần sắc nét, không cần chuyển động liên tục; người thì chuyển động nhiều, cần mượt.
+- Đáp án: đúng. Gốc của vấn đề là **cùng một lượng băng thông (bitrate)**: tăng độ phân giải thì phải giảm số khung hình, và ngược lại. Chữ nhỏ bị nhòe là không đọc được, còn người bị giật thì trông rất khó chịu. ✅
+
+**130. Gia hạn mà server không phát gói tin `"session"` thì học viên đang ở trong phòng và học viên vào sau thấy gì?**
+- Bạn trả lời: người đang ở trong phòng vẫn giữ giờ cũ, dễ hiểu nhầm là sắp hết giờ; người vào sau thì không sao, vì khi vào lớp sẽ lấy thông tin mới nhất từ backend.
+- Đáp án: đúng. Cụ thể hơn: người vào sau nhận `autoEndAt` **trong token mới**, do backend tính lại. Người đang ở trong phòng thì cảnh báo vẫn đếm ngược tới giờ cũ rồi tự tắt, trong khi **phòng vẫn mở**. Chỉ hiện sai thông báo, không ai bị đẩy ra. Bài học: trạng thái mà client đã lưu lại cần có **kênh đẩy cập nhật**, nếu không sẽ bị cũ. ✅
+
+**131. Hằng số 480 khai báo ở cả backend lẫn frontend: làm sao để chỉ một nơi, và lệch nhau thì sao?**
+- Bạn trả lời: đưa vào cấu hình dùng chung, hoặc để frontend lấy từ API backend. Frontend nhỏ hơn thì giao diện chặn oan; frontend lớn hơn thì hiện nút nhưng backend từ chối.
+- Đáp án: đúng. Cách gọn nhất trong dự án là trả thêm `maxDurationMinutes` trong `LiveTokenResponse`, giống `durationMinutes`. **Backend luôn là nguồn sự thật**: khi frontend lớn hơn, người dùng chỉ thấy lỗi 400 với thông báo rõ ràng, và giới hạn **không bao giờ bị vượt qua**. Frontend chỉ kiểm tra để có trải nghiệm tốt hơn (câu 111). ✅
+
+**132. Máy học viên chạy nhanh 10 phút: đếm ngược theo `deadline` hay theo `remainingSeconds` của server?**
+- Bạn trả lời: giờ thật là 10:00, hạn nộp 10:30, máy học viên chỉ 10:10. Tính theo `deadline` thì học viên mất 10 phút; tính theo `remainingSeconds` thì vẫn đủ 30 phút.
+- Đáp án: đúng. `deadline - giờ máy` = 20 phút, nên đồng hồ báo sai và **tự nộp bài sớm 10 phút**. `remainingSeconds` là **khoảng thời gian** do server tính, không phụ thuộc giờ trên máy học viên. Ngược lại, nếu máy chạy chậm thì đồng hồ báo dư giờ, nhưng server vẫn chặn theo hạn thật (chỉ cho thêm 30 giây dự phòng). **Server luôn là nguồn sự thật về thời gian.** ✅
+
+**133. Nếu trang làm bài luôn gọi `POST /attempts` khi vừa mở, học viên nộp xong bấm F5 thì sao?**
+- Bạn trả lời: không rõ.
+- Đáp án: POST thấy lượt mới nhất đã nộp nên **mở luôn một lượt mới**, bốc một đề ngẫu nhiên mới và **đồng hồ bắt đầu chạy**, dù học viên không hề bấm "Làm lại". Học viên rời trang thì lượt đó hết giờ và được chấm **0 điểm** (theo cách chấm lười). **Điểm cao nhất không bị giảm**, vì hệ thống giữ điểm cao nhất (câu hỏi lúc đầu của Claude nói "tệ hơn với điểm số" là chưa chính xác). Nhưng **số lần làm bị tăng ảo** trong bảng của giảng viên, và "bài gần nhất" là một bài trống. Quy tắc rút ra: **request có tác dụng phụ (POST) chỉ được gọi khi người dùng chủ động bấm**, không được gọi tự động khi tải trang. ❌
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)
@@ -739,6 +829,126 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 **Bài thi**
 - Chấm lại (regrade) khi giảng viên sửa đáp án sai.
 - Chống gian lận khi thi (theo dõi chuyển tab, giới hạn IP).
+- **Đảo thứ tự phương án A–D theo từng lượt làm** (ý tưởng ngày 26/11, khoảng 30 phút). Hiện tại chỉ thứ tự **câu hỏi** được đảo; phương án giữ đúng thứ tự trong ngân hàng, nên làm lại vài lần là nhớ được "câu này chọn A".
+  - **Làm ở backend, đúng lúc chép câu hỏi vào `AttemptQuestion`:** đảo các phương án, rồi tính lại chữ cái của đáp án đúng theo thứ tự mới (ví dụ ngân hàng đúng là A, sau khi đảo thành C). Lưu đáp án, chấm điểm, xem lại bài và chấm từng phần đều dùng chữ cái **của bản chép**, nên không phải sửa gì thêm. Frontend cũng không phải sửa. Thứ tự cố định trong một lượt (F5 không nhảy), mỗi lần làm lại thì có thứ tự mới.
+  - **Không làm ở frontend:** mỗi lần F5 lại ra thứ tự khác, trang xem lại bài phải đổi chữ cái thêm một lần, và logic chấm điểm với logic hiển thị dễ lệch nhau.
+  - **Bẫy:** những phương án như "Cả A và B đều đúng" hay "Tất cả các đáp án trên" thì không đảo được. Đề xuất: câu nào có phương án chứa "cả A", "tất cả", "không có đáp án nào"... thì **giữ nguyên thứ tự** của câu đó. Cách khác là thêm cột "Không đảo" vào file Excel.
+- **Phương án dự phòng: chấm điểm từng phần cho câu nhiều đáp án** (ghi ngày 26/11, chỉ làm **nếu thầy yêu cầu**, khoảng 1 giờ). Hiện tại câu nhiều đáp án được chấm **đúng hết mới có điểm**, bằng cách so sánh nguyên chuỗi `"AC".equals("AC")`.
+  - **Luật mới:** nếu **mọi đáp án đã chọn đều đúng**, câu đó được `số đáp án chọn / số đáp án đúng`; **chọn sai dù chỉ một đáp án thì câu đó 0 điểm**. Câu một đáp án vẫn như cũ (0 hoặc 1).
+
+    | Đáp án đúng | Học viên chọn | Điểm câu |
+    |---|---|---|
+    | AC | AC | 1 |
+    | AC | A | 0,5 |
+    | AC | AB | 0 (chọn sai B) |
+    | AC | ABC | 0 (chọn sai B) |
+    | AC | (bỏ trống) | 0 |
+    | ACD | AD | 0,67 |
+
+  - **Bước 1. Tạo hàm chấm một câu** (hàm thuần, dễ viết unit test, giống `ProgressCalculator`), file `service/ExamGrader.java`:
+    ```java
+    package com.yuddy.luoning.service;
+
+    // Cham 1 cau theo luat "dung tung phan": chon sai 1 dap an -> 0 diem ca cau
+    public final class ExamGrader {
+
+        private ExamGrader() {
+        }
+
+        // correct: "AC" (dap an dung); selected: "A" hoac null (da chuan hoa: chu hoa, khong trung, sap xep).
+        // Tra ve diem cua cau tu 0 den 1
+        public static double credit(String correct, String selected) {
+            if (selected == null || selected.isEmpty()) {
+                return 0; // bo trong
+            }
+            for (char letter : selected.toCharArray()) {
+                if (correct.indexOf(letter) < 0) {
+                    return 0; // co chon 1 dap an sai -> ca cau 0 diem
+                }
+            }
+            // Moi dap an da chon deu dung -> duoc ti le so dap an chon dung
+            return (double) selected.length() / correct.length();
+        }
+    }
+    ```
+  - **Bước 2. Thêm cột điểm từng câu** vào `entity/AttemptQuestion.java`. Cột phải dùng `Double` (cho phép null), vì các bài cũ trong DB chưa có giá trị; `ddl-auto` sẽ tự thêm cột:
+    ```java
+    // Diem cua cau nay tu 0 den 1 (cham tung phan). null = bai nop truoc khi doi luat cham
+    private Double earned;
+
+    public Double getEarned() {
+        return earned;
+    }
+
+    public void setEarned(Double earned) {
+        this.earned = earned;
+    }
+    ```
+  - **Bước 3. Thay hàm `grade()`** trong `service/ExamAttemptService.java`. Phần ghi thời điểm nộp và giữ điểm cao nhất không đổi:
+    ```java
+    // Cham tung phan: moi cau 0..1 diem (ExamGrader). Thang 10, lam tron 2 chu so.
+    private void grade(ExamAttempt attempt) {
+        List<AttemptQuestion> questions = attemptQuestionRepository.findByAttemptIdOrderByPositionAsc(attempt.getId());
+        double total = 0;
+        int fullyCorrect = 0; // so cau dung HOAN TOAN (hien "Dung 15/20 cau")
+        for (AttemptQuestion q : questions) {
+            double earned = ExamGrader.credit(q.getCorrectAnswers(), q.getSelectedAnswers());
+            q.setEarned(earned);
+            q.setCorrect(earned == 1.0); // so do dai bang nhau -> phep chia ra dung 1.0
+            total += earned;
+            if (earned == 1.0) {
+                fullyCorrect++;
+            }
+        }
+        double score = Math.round(total * 10.0 / attempt.getTotalQuestions() * 100) / 100.0;
+
+        attempt.setCorrectCount(fullyCorrect);
+        attempt.setScore(score);
+        // Nop sau han thi ghi nhan thoi diem la han nop
+        Instant now = Instant.now();
+        attempt.setSubmittedAt(now.isAfter(attempt.getDeadline()) ? attempt.getDeadline() : now);
+
+        // Enrollment giu DIEM CAO NHAT qua cac lan lam (bang diem buoc 5.8)
+        Enrollment enrollment = attempt.getEnrollment();
+        Double best = enrollment.getScore(attempt.getExamType());
+        if (best == null || score > best) {
+            enrollment.setScore(attempt.getExamType(), score);
+        }
+    }
+    ```
+    Ví dụ đề 3 câu, học viên được 1 + 0,5 + 0 = 1,5, thì điểm là 1,5 × 10 / 3 = **5,0**.
+  - **Bước 4. Unit test** `src/test/java/com/yuddy/luoning/service/ExamGraderTest.java` (`junit-jupiter-params` đã có sẵn trong `spring-boot-starter-test`; ô trống trong `@CsvSource` được hiểu là `null`):
+    ```java
+    package com.yuddy.luoning.service;
+
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+
+    class ExamGraderTest {
+
+        @ParameterizedTest(name = "dung {0}, chon {1} -> {2}")
+        @CsvSource({
+                "AC,  AC,  1.0",
+                "AC,  A,   0.5",
+                "AC,  AB,  0.0",
+                "AC,  ABC, 0.0",
+                "AC,  ,    0.0",
+                "B,   B,   1.0",
+                "B,   A,   0.0",
+                "ACD, AD,  0.6667",
+        })
+        void credit(String correct, String selected, double expected) {
+            assertEquals(expected, ExamGrader.credit(correct, selected), 0.0001);
+        }
+    }
+    ```
+  - **Bước 5. Các chỗ đi kèm:**
+    - `ReviewQuestionResponse` trả thêm `earned`, để trang xem lại bài hiện "đúng một phần (0,5)".
+    - Frontend: sửa dòng nhắc trên câu nhiều đáp án thành "có thể có nhiều đáp án đúng; chọn sai một đáp án thì câu đó 0 điểm", và sửa màn hình luật trước khi làm bài.
+    - Báo cáo: sửa phần mô tả luật chấm.
+  - **Lưu ý:** các bài đã nộp trước khi đổi luật **không được chấm lại**, vì điểm đã lưu. Nếu cần chấm lại thì phải thêm một đoạn chấm lại hàng loạt các bài đã nộp, và tính lại điểm cao nhất trong `enrollments`.
 
 **Lớp học trực tuyến**
 - Nhiều camera, phát bằng OBS, ghi hình buổi học.

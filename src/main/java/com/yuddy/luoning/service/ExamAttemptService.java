@@ -10,12 +10,16 @@ import com.yuddy.luoning.entity.Enrollment;
 import com.yuddy.luoning.entity.ExamAttempt;
 import com.yuddy.luoning.entity.ExamConfig;
 import com.yuddy.luoning.entity.ExamType;
+import com.yuddy.luoning.entity.Lesson;
+import com.yuddy.luoning.entity.LessonProgress;
 import com.yuddy.luoning.entity.Question;
 import com.yuddy.luoning.exception.ApiException;
 import com.yuddy.luoning.repository.AttemptQuestionRepository;
 import com.yuddy.luoning.repository.EnrollmentRepository;
 import com.yuddy.luoning.repository.ExamAttemptRepository;
 import com.yuddy.luoning.repository.ExamConfigRepository;
+import com.yuddy.luoning.repository.LessonProgressRepository;
+import com.yuddy.luoning.repository.LessonRepository;
 import com.yuddy.luoning.repository.QuestionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,17 +45,23 @@ public class ExamAttemptService {
     private final ExamConfigRepository examConfigRepository;
     private final QuestionRepository questionRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final LessonRepository lessonRepository;
+    private final LessonProgressRepository progressRepository;
 
     public ExamAttemptService(ExamAttemptRepository examAttemptRepository,
             AttemptQuestionRepository attemptQuestionRepository,
             ExamConfigRepository examConfigRepository,
             QuestionRepository questionRepository,
-            EnrollmentRepository enrollmentRepository) {
+            EnrollmentRepository enrollmentRepository,
+            LessonRepository lessonRepository,
+            LessonProgressRepository progressRepository) {
         this.examAttemptRepository = examAttemptRepository;
         this.attemptQuestionRepository = attemptQuestionRepository;
         this.examConfigRepository = examConfigRepository;
         this.questionRepository = questionRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.lessonRepository = lessonRepository;
+        this.progressRepository = progressRepository;
     }
 
     // Luot dang lam -> tra lai luot do (F5, mat mang). Luot cu da xong -> mo luot moi (lam lai).
@@ -82,6 +92,14 @@ public class ExamAttemptService {
         ExamConfig config = examConfigRepository.findByCourseIdAndExamType(courseId, examType)
                 .filter(ExamConfig::isOpen)
                 .orElseThrow(() -> ApiException.conflict("De thi chua mo"));
+
+        // Dieu kien tien do: chi chan luot MOI. Luot dang lam do da tra ve o tren (tien do chi tang,
+        // va giang vien tang yeu cau giua chung cung khong duoc lam mat bai dang lam)
+        int progress = progressPercent(enrollment);
+        if (progress < config.getMinProgressPercent()) {
+            throw ApiException.conflict("Ban can hoc toi thieu " + config.getMinProgressPercent()
+                    + "% khoa hoc de lam de nay (hien tai " + progress + "%)");
+        }
 
         List<Question> picked = pickQuestions(courseId, examType, config);
 
@@ -151,6 +169,7 @@ public class ExamAttemptService {
         Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
                 .orElseThrow(() -> ApiException.forbidden("Ban chua dang ky khoa hoc nay"));
 
+        int progress = progressPercent(enrollment); // 2 cau SQL, dung chung cho ca 2 de
         List<ExamOverviewResponse> result = new ArrayList<>();
         for (ExamType type : List.of(ExamType.MIDTERM, ExamType.FINAL)) {
             ExamConfig config = examConfigRepository.findByCourseIdAndExamType(courseId, type).orElse(null);
@@ -159,7 +178,7 @@ public class ExamAttemptService {
                 grade(attempt);
             }
             int attemptCount = (int) examAttemptRepository.countByEnrollmentIdAndExamType(enrollment.getId(), type);
-            result.add(ExamOverviewResponse.of(type, config, attempt, attemptCount, enrollment.getScore(type)));
+            result.add(ExamOverviewResponse.of(type, config, attempt, attemptCount, enrollment.getScore(type), progress));
         }
         return result;
     }
@@ -209,6 +228,13 @@ public class ExamAttemptService {
         StringBuilder sb = new StringBuilder();
         letters.forEach(sb::append);
         return sb.toString();
+    }
+
+    // % tien do hoc cua hoc vien, tinh GIONG HET trang "Khoa hoc cua toi" (ProgressCalculator)
+    private int progressPercent(Enrollment enrollment) {
+        List<Lesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(enrollment.getCourse().getId());
+        List<LessonProgress> rows = progressRepository.findByEnrollmentId(enrollment.getId());
+        return ProgressCalculator.calculate(lessons, rows).percent();
     }
 
     // Dung het moi duoc diem: so sanh nguyen chuoi "AC" voi "AC". Thang 10, lam tron 2 chu so.
