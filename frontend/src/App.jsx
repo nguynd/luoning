@@ -8,6 +8,7 @@ import AdminReviewPage from './pages/AdminReviewPage'
 import CourseListPage from './pages/CourseListPage'
 import CourseStudentsPage from './pages/CourseStudentsPage'
 import ExamPage from './pages/ExamPage'
+import ExamResultPage from './pages/ExamResultPage'
 import ExamConfigPage from './pages/ExamConfigPage'
 import InstructorCourseEditPage from './pages/InstructorCourseEditPage'
 import InstructorDashboardPage from './pages/InstructorDashboardPage'
@@ -44,6 +45,7 @@ function App() {
         <Route element={<RequireRole roles={['STUDENT']} />}>
           <Route path="/my-courses" element={<MyCoursesPage />} />
           <Route path="/courses/:courseId/exams/:examType" element={<ExamPage />} />
+          <Route path="/courses/:courseId/exams/:examType/result" element={<ExamResultPage />} />
         </Route>
 
         {/* Chi giang vien (va admin) */}

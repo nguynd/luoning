@@ -233,7 +233,10 @@ function ExamPage() {
           <h1 className="text-2xl font-bold">{title}: đã nộp bài</h1>
           <p className="mt-4 text-5xl font-bold text-teal-700 dark:text-teal-400">{formatScore(result.score)}<span className="text-2xl">/10</span></p>
           <p className={`mt-2 ${mutedTextClass}`}>Đúng {result.correctCount}/{result.totalQuestions} câu · lần làm thứ {result.attemptNumber}</p>
-          <Link className={`mt-6 inline-block ${primaryButtonClass}`} to={basePath}>Về trang khóa học</Link>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <Link className={primaryButtonClass} to={`${basePath}/exams/${examType}/result`}>Xem chi tiết đáp án</Link>
+            <Link className={secondaryButtonClass} to={basePath}>Về trang khóa học</Link>
+          </div>
         </section>
       </main>
     )
@@ -257,7 +260,16 @@ function ExamPage() {
               Yêu cầu học tối thiểu {overview.minProgressPercent}% khóa học trước khi làm bài; bạn đang ở {overview.progressPercent}%.
             </p>
           )}
-          {overview.bestScore != null && <p className="mt-4">Điểm cao nhất hiện tại: <strong>{formatScore(overview.bestScore)}</strong>/10</p>}
+          {overview.bestScore != null && (
+            <p className="mt-4">
+              Điểm cao nhất hiện tại: <strong>{formatScore(overview.bestScore)}</strong>/10
+              {overview.status === 'SUBMITTED' && (
+                <Link className="ml-3 text-teal-700 hover:underline dark:text-teal-400" to={`${basePath}/exams/${examType}/result`}>
+                  Xem lại bài gần nhất →
+                </Link>
+              )}
+            </p>
+          )}
           <div className="mt-6">
             <ErrorAlert error={error} fallback="Không bắt đầu được bài kiểm tra" />
             {overview.open ? (

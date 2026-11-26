@@ -797,6 +797,14 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Bạn trả lời: không rõ.
 - Đáp án: POST thấy lượt mới nhất đã nộp nên **mở luôn một lượt mới**, bốc một đề ngẫu nhiên mới và **đồng hồ bắt đầu chạy**, dù học viên không hề bấm "Làm lại". Học viên rời trang thì lượt đó hết giờ và được chấm **0 điểm** (theo cách chấm lười). **Điểm cao nhất không bị giảm**, vì hệ thống giữ điểm cao nhất (câu hỏi lúc đầu của Claude nói "tệ hơn với điểm số" là chưa chính xác). Nhưng **số lần làm bị tăng ảo** trong bảng của giảng viên, và "bài gần nhất" là một bài trống. Quy tắc rút ra: **request có tác dụng phụ (POST) chỉ được gọi khi người dùng chủ động bấm**, không được gọi tự động khi tải trang. ❌
 
+**134. `GET .../result` tự chấm điểm lượt đã hết giờ: có vi phạm "GET chỉ để đọc" không?**
+- Bạn trả lời: có vi phạm về nguyên tắc, nhưng chấp nhận được vì việc chấm là lũy đẳng (gọi một hay nhiều lần sau khi hết giờ đều ra cùng kết quả), và xử lý được trường hợp học viên tắt trình duyệt hoặc rớt mạng đúng lúc hết giờ nên không gửi được POST /submit.
+- Đáp án: đúng, rất chặt chẽ. Thêm một góc nhìn: khi đã quá hạn thì **kết quả đã được định đoạt**, vì đáp án không thể thay đổi nữa. GET chỉ **ghi lại một sự thật đã xảy ra** chứ không tạo ra thay đổi mới. Đây là **chấm lười** (lazy evaluation). Cách thay thế là một tác vụ định kỳ `@Scheduled` quét các lượt quá hạn (giống cách tự đóng buổi live), nhưng như vậy sẽ có độ trễ, và tốn công quét cả những lượt không ai xem. ✅
+
+**135. Vì sao `correctAnswers` không có trong response lúc đang làm bài?**
+- Bạn trả lời: mọi dữ liệu API trả về đều xem được trong tab Network của DevTools, dù giao diện không hiển thị. Gửi kèm đáp án thì học viên mở Network hoặc dùng script là biết 100% đáp án.
+- Đáp án: đúng. Cách làm trong dự án: dùng **hai DTO riêng**, `ExamQuestionResponse` (không có trường đáp án) và `ReviewQuestionResponse` (có đáp án, chỉ dùng sau khi nộp), thay vì một DTO rồi bật tắt trường bằng `@JsonIgnore`. Với hai DTO, việc lộ đáp án bị **chặn ngay từ cấu trúc code**: trong DTO làm bài, trường đó **không tồn tại**, nên không thể lỡ tay trả về. ✅
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import client from '../api/client'
-import { cardClass, mutedTextClass, primaryButtonClass } from '../styles'
+import { cardClass, mutedTextClass, primaryButtonClass, secondaryButtonClass } from '../styles'
 import { EXAM_TITLES, formatScore } from '../utils/exam'
 
 // Khung "Bai kiem tra" tren trang khoa hoc (F4a), chi hoc vien da dang ky.
@@ -55,6 +55,9 @@ function CourseExamsSection({ courseId, basePath }) {
                   </Link>
                 )}
                 {!inProgress && !exam.open && <span className={`text-sm ${mutedTextClass}`}>Đề chưa mở</span>}
+                {exam.status === 'SUBMITTED' && (
+                  <Link className={secondaryButtonClass} to={`${examPath}/result`}>Xem lại bài gần nhất</Link>
+                )}
               </div>
             </div>
           )
