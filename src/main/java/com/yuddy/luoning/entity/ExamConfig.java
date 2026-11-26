@@ -42,8 +42,13 @@ public class ExamConfig {
     // false: hoc vien chua duoc bat dau thi
     private boolean open;
 
+    // Mac dinh: giua ky hoc xong nua khoa, cuoi ky hoc xong ca khoa
+    public static final int DEFAULT_MIDTERM_MIN_PROGRESS = 50;
+    public static final int DEFAULT_FINAL_MIN_PROGRESS = 100;
+
     // Hoc vien phai hoc toi thieu bao nhieu % khoa moi duoc lam de nay (0 = khong yeu cau).
-    // Integer (cho phep null): ddl-auto them cot vao bang DA CO dong -> cot NOT NULL se loi; null = 0
+    // Integer (cho phep null): ddl-auto them cot vao bang DA CO dong -> cot NOT NULL se loi.
+    // null (de cu / chua cau hinh) = mac dinh theo loai de
     private Integer minProgressPercent;
 
     public ExamConfig() {
@@ -121,7 +126,10 @@ public class ExamConfig {
     }
 
     public int getMinProgressPercent() {
-        return minProgressPercent == null ? 0 : minProgressPercent;
+        if (minProgressPercent != null) {
+            return minProgressPercent;
+        }
+        return examType == ExamType.MIDTERM ? DEFAULT_MIDTERM_MIN_PROGRESS : DEFAULT_FINAL_MIN_PROGRESS;
     }
 
     public void setMinProgressPercent(int minProgressPercent) {

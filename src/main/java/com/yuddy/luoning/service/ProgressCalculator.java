@@ -64,6 +64,34 @@ public final class ProgressCalculator {
                 findResume(lessons, byLesson, rows), lessonRows);
     }
 
+    // Neu hoc LAN LUOT tu bai 1: hoc xong bai nao thi tien do dat minPercent? -> giao dien chen
+    // bai kiem tra ngay sau bai do. Dung DUNG cong thuc cua calculate (bai xong tinh tron thoi luong,
+    // chua xong het thi toi da 99%) -> khop voi luc startExam kiem tra.
+    // null: khong yeu cau (min <= 0) hoac khoa chua co bai
+    public static Long unlockLessonId(List<Lesson> lessons, int minPercent) {
+        if (minPercent <= 0 || lessons.isEmpty()) {
+            return null;
+        }
+        long total = 0;
+        for (Lesson lesson : lessons) {
+            total += lesson.getDurationSeconds() == null ? 0 : lesson.getDurationSeconds();
+        }
+        long learned = 0;
+        for (int i = 0; i < lessons.size(); i++) {
+            Lesson lesson = lessons.get(i);
+            learned += lesson.getDurationSeconds() == null ? 0 : lesson.getDurationSeconds();
+            int done = i + 1;
+            int percent = total > 0 ? (int) (learned * 100 / total) : done * 100 / lessons.size();
+            if (done < lessons.size()) {
+                percent = Math.min(percent, 99);
+            }
+            if (percent >= minPercent) {
+                return lesson.getId();
+            }
+        }
+        return lessons.get(lessons.size() - 1).getId();
+    }
+
     // Nut "Hoc tiep":
     // 1. Bai xem gan nhat chua xong -> mo bai do, tua toi cho dang xem
     // 2. Bai gan nhat da xong (vd vua xem xong bai 5) -> bai chua xong KE TIEP (bai 6),

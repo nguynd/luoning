@@ -83,6 +83,10 @@ Cập nhật lần cuối: 19/11/2026.
   - Tiến độ được tính bằng **`ProgressCalculator`**, nên giống hệt con số học viên thấy ở "Khóa học của tôi". Nếu viết công thức riêng thì sẽ có lúc học viên thấy 80% mà vẫn bị báo "chưa đủ 80%".
   - **Chỉ chặn khi mở lượt mới.** Lượt đang làm dở đã được trả về từ trước, nên giảng viên tăng yêu cầu giữa chừng cũng không làm mất bài đang làm.
   - Kiểm tra tiến độ nằm **sau** kiểm tra đề có mở không: đề đang đóng thì báo "Đề chưa mở" trước, rõ ràng hơn.
+  - **Mặc định:** giữa kỳ 50%, cuối kỳ 100% (`DEFAULT_MIDTERM_MIN_PROGRESS`, `DEFAULT_FINAL_MIN_PROGRESS`). Giá trị null trong DB (đề cũ, hoặc đề chưa cấu hình) được hiểu là mặc định theo loại đề; đề đã lưu một giá trị cụ thể thì giữ nguyên giá trị đó.
+  - **Chèn bài kiểm tra vào danh sách bài trên trang học, giống Udemy:** `ProgressCalculator.unlockLessonId(lessons, min)` giả sử học viên học lần lượt từ bài 1, và tìm **bài đầu tiên mà học xong thì đạt mức yêu cầu**. Hàm dùng đúng công thức của `calculate`, kể cả phần chặn 99% khi chưa xong hết, nên yêu cầu 99% hay 100% đều chỉ mở sau bài cuối. Có 6 unit test. Backend trả `unlockLessonId` trong phần tổng quan bài thi, và frontend **không tự tính lại**.
+  - Trang học tải lại tổng quan bài thi mỗi khi số bài đã xong tăng lên, nên vừa xem xong bài mở khóa là mục bài kiểm tra tự chuyển từ 🔒 sang "Làm bài". Đang ở đúng bài mở khóa và đã đủ điều kiện thì dưới video hiện thêm nút "Làm bài kiểm tra".
+  - Lưu ý: vị trí chèn là ước tính theo thứ tự học. Học viên học nhảy cóc thì có thể đủ điều kiện ở chỗ khác; điều kiện thật do `startExam` kiểm tra.
 
   - **Hiển thị cả đề trên một trang** (theo yêu cầu của bạn ngày 26/11), chia trang 20 câu mỗi trang. Bấm số ở danh sách câu thì cuộn tới câu đó. Nếu câu nằm ở **trang khác**: ghi id vào ref, đổi trang, rồi effect `[page]` mới cuộn, vì lúc bấm thì thẻ của câu đó chưa có trên trang. `scroll-mt-24` giúp thanh đồng hồ dính ở trên không che mất đầu câu.
 
@@ -196,6 +200,14 @@ Cập nhật lần cuối: 19/11/2026.
 - Học viên: `hv-test32b@example.com` / `123456` (đã đăng ký khóa 6, 11, 14, 22, 23, 24) và `hv-p1@example.com` / `123456` (khóa 22, đã xong 100%).
 - Khóa 22: bài 6 là bài xem thử, có video giả 2 KB; cần upload một file mp4 thật.
 - 29 khóa đang bán, đã gán lĩnh vực CNTT. Các khóa 44–49 chưa có bài giảng và ảnh bìa.
+- Khóa 11 "Java Spring Boot thực chiến" (ngày 26/11): 5 bài, id 19–23, đều có video thật. Thời lượng 1:37, 9:48, 0:24, 0:13, 0:17. Bài 1 là bài xem thử. File gốc nằm ở `seed-videos/1.mp4` đến `5.mp4` (đã đưa vào `.gitignore`).
+- **Giới hạn dung lượng video upload (ngày 26/11):**
+  - Trước đây là **500 MB** (`spring.servlet.multipart.max-file-size` và `max-request-size` trong `application.yaml`). Video bài 2 khóa 11 nặng **723 MB** nên bị từ chối. Đã **nâng lên 2 GB** theo yêu cầu của bạn.
+  - Phải sửa **cả hai** thuộc tính: `max-request-size` là giới hạn của cả request, nhỏ hơn file thì vẫn bị chặn.
+  - Spring ghi file upload tạm xuống **ổ đĩa**, không giữ trong RAM, nên file lớn không làm tốn bộ nhớ. `transferTo` chỉ chuyển file sang thư mục `uploads/videos/`.
+  - Đổi cấu hình thì phải **khởi động lại backend**. File vượt giới hạn bị chặn ngay ở Tomcat, trước khi vào tới controller.
+  - **Khi deploy, nhớ kiểm tra:** Nginx mặc định `client_max_body_size 1m`, phải đặt `2g`, nếu không mọi video đều bị lỗi **413** dù Spring cho phép; tăng thêm `proxy_read_timeout` để upload file lớn qua mạng chậm không bị cắt giữa chừng; và đảm bảo ổ đĩa server còn đủ chỗ.
+  - Video quá nặng thì học viên mạng yếu xem bị giật. Hướng phát triển: nén hoặc chuyển mã khi upload (ffmpeg, HLS với nhiều mức chất lượng).
 
 ---
 

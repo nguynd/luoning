@@ -22,8 +22,10 @@ spring:
 
   servlet:
     multipart:
-      max-file-size: 500MB
-      max-request-size: 500MB
+      # Video bai giang co the rat nang (quay man hinh 1080p dai): nang len 2GB.
+      # File duoc ghi tam xuong o dia (khong giu trong RAM) nen khong ton bo nho
+      max-file-size: 2GB
+      max-request-size: 2GB
 
 app:
   jwt:

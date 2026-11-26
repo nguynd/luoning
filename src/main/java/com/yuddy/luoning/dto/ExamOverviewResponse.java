@@ -20,7 +20,8 @@ public record ExamOverviewResponse(
         int attemptCount,
         Double bestScore,
         int minProgressPercent, // yeu cau cua giang vien (0 = khong yeu cau)
-        int progressPercent) { // tien do hien tai cua hoc vien -> giao dien bao "can hoc them"
+        int progressPercent, // tien do hien tai cua hoc vien -> giao dien bao "can hoc them"
+        Long unlockLessonId) { // hoc lan luot thi xong bai nay la du dieu kien -> chen bai kiem tra sau bai do
 
     public enum Status {
         NOT_STARTED, // chua thi lan nao: nut "Bat dau thi" (neu open)
@@ -30,7 +31,7 @@ public record ExamOverviewResponse(
 
     // config va attempt (luot moi nhat) co the null (chua cau hinh / chua thi)
     public static ExamOverviewResponse of(ExamType examType, ExamConfig config, ExamAttempt attempt,
-            int attemptCount, Double bestScore, int progressPercent) {
+            int attemptCount, Double bestScore, int progressPercent, Long unlockLessonId) {
         int minProgress = config != null ? config.getMinProgressPercent() : 0;
         boolean open = config != null && config.isOpen();
         Integer duration = config != null ? config.getDurationMinutes() : null;
@@ -38,14 +39,14 @@ public record ExamOverviewResponse(
         if (attempt == null) {
             int total = config != null ? config.getTotalQuestions() : 0;
             return new ExamOverviewResponse(examType, open, duration, total, Status.NOT_STARTED, null, null,
-                    attemptCount, bestScore, minProgress, progressPercent);
+                    attemptCount, bestScore, minProgress, progressPercent, unlockLessonId);
         }
         if (attempt.isSubmitted()) {
             return new ExamOverviewResponse(examType, open, duration, attempt.getTotalQuestions(),
-                    Status.SUBMITTED, attempt.getScore(), null, attemptCount, bestScore, minProgress, progressPercent);
+                    Status.SUBMITTED, attempt.getScore(), null, attemptCount, bestScore, minProgress, progressPercent, unlockLessonId);
         }
         long remaining = Math.max(0, Duration.between(Instant.now(), attempt.getDeadline()).getSeconds());
         return new ExamOverviewResponse(examType, open, duration, attempt.getTotalQuestions(),
-                Status.IN_PROGRESS, null, remaining, attemptCount, bestScore, minProgress, progressPercent);
+                Status.IN_PROGRESS, null, remaining, attemptCount, bestScore, minProgress, progressPercent, unlockLessonId);
     }
 }

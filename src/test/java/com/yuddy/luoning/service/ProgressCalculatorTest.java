@@ -161,4 +161,41 @@ class ProgressCalculatorTest {
         assertFalse(result.courseCompleted());
         assertNull(result.resume());
     }
+
+    // ===== Bai mo khoa bai kiem tra (hoc lan luot) =====
+    // Cong don: l1 300 = 33%, l2 600 = 66%, l3 700 = 77%, l4 900 = 100%
+
+    @Test
+    void moKhoa_50PhanTram_sauBai2() {
+        assertEquals(2L, ProgressCalculator.unlockLessonId(lessons, 50)); // 33% < 50 <= 66%
+    }
+
+    @Test
+    void moKhoa_dungMoc33_sauBai1_vaMoc34_sauBai2() {
+        assertEquals(1L, ProgressCalculator.unlockLessonId(lessons, 33));
+        assertEquals(2L, ProgressCalculator.unlockLessonId(lessons, 34));
+    }
+
+    @Test
+    void moKhoa_100PhanTram_phaiXongBaiCuoi() {
+        assertEquals(4L, ProgressCalculator.unlockLessonId(lessons, 100));
+    }
+
+    @Test
+    void moKhoa_99PhanTram_vanPhaiXongBaiCuoi_viChuaXongHetToiDa99() {
+        // l3 xong = 77%; bai cuoi moi dat 100 -> 99% cung chi mo sau bai 4
+        assertEquals(4L, ProgressCalculator.unlockLessonId(lessons, 99));
+    }
+
+    @Test
+    void moKhoa_khongYeuCau_hoacKhoaRong_null() {
+        assertNull(ProgressCalculator.unlockLessonId(lessons, 0));
+        assertNull(ProgressCalculator.unlockLessonId(List.of(), 50));
+    }
+
+    @Test
+    void moKhoa_khoaChuaCoThoiLuong_tinhTheoSoBai() {
+        List<Lesson> noDuration = List.of(lesson(1L, 1, null), lesson(2L, 2, null), lesson(3L, 3, null), lesson(4L, 4, null));
+        assertEquals(2L, ProgressCalculator.unlockLessonId(noDuration, 50)); // 2/4 bai = 50%
+    }
 }

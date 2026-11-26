@@ -169,7 +169,9 @@ public class ExamAttemptService {
         Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
                 .orElseThrow(() -> ApiException.forbidden("Ban chua dang ky khoa hoc nay"));
 
-        int progress = progressPercent(enrollment); // 2 cau SQL, dung chung cho ca 2 de
+        // Doc danh sach bai 1 lan, dung chung cho ca 2 de (tien do + bai mo khoa)
+        List<Lesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
+        int progress = progressPercent(enrollment, lessons);
         List<ExamOverviewResponse> result = new ArrayList<>();
         for (ExamType type : List.of(ExamType.MIDTERM, ExamType.FINAL)) {
             ExamConfig config = examConfigRepository.findByCourseIdAndExamType(courseId, type).orElse(null);
@@ -178,7 +180,8 @@ public class ExamAttemptService {
                 grade(attempt);
             }
             int attemptCount = (int) examAttemptRepository.countByEnrollmentIdAndExamType(enrollment.getId(), type);
-            result.add(ExamOverviewResponse.of(type, config, attempt, attemptCount, enrollment.getScore(type), progress));
+            result.add(ExamOverviewResponse.of(type, config, attempt, attemptCount, enrollment.getScore(type), progress,
+                    config != null ? ProgressCalculator.unlockLessonId(lessons, config.getMinProgressPercent()) : null));
         }
         return result;
     }
@@ -232,7 +235,11 @@ public class ExamAttemptService {
 
     // % tien do hoc cua hoc vien, tinh GIONG HET trang "Khoa hoc cua toi" (ProgressCalculator)
     private int progressPercent(Enrollment enrollment) {
-        List<Lesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(enrollment.getCourse().getId());
+        return progressPercent(enrollment,
+                lessonRepository.findByCourseIdOrderByOrderIndexAsc(enrollment.getCourse().getId()));
+    }
+
+    private int progressPercent(Enrollment enrollment, List<Lesson> lessons) {
         List<LessonProgress> rows = progressRepository.findByEnrollmentId(enrollment.getId());
         return ProgressCalculator.calculate(lessons, rows).percent();
     }
