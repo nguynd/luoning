@@ -65,6 +65,9 @@ public class SecurityConfig {
                         // Tien do la du lieu rieng cua hoc vien -> phai dat TRUOC quy tac GET cong khai ben duoi,
                         // neu khong khach goi duoc vao (jwt null -> loi 500)
                         .requestMatchers(HttpMethod.GET, "/api/courses/*/progress").hasRole("STUDENT")
+                        // Danh gia cua chinh minh (xem/sua/xoa): dat TRUOC rule GET cong khai va rule
+                        // "PUT /api/courses/** chi giang vien". Danh sach + tong quan danh gia thi cong khai
+                        .requestMatchers("/api/courses/*/reviews/me").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/courses/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/courses/*/enroll").hasRole("STUDENT")
                         // Phai dat TRUOC quy tac "PUT /api/courses/** chi giang vien" ben duoi (khop quy tac dau tien)

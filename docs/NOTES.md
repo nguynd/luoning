@@ -36,6 +36,12 @@ Cập nhật lần cuối: 19/11/2026.
 - `@Transactional(readOnly = true)` cho API chỉ đọc: Hibernate bỏ qua bước dirty checking.
 - `@Modifying @Query("delete ...")` xóa nhiều dòng bằng **một câu SQL**, không tải từng dòng lên rồi xóa.
 
+- **Đánh giá khóa học (R1, ngày 29/11):** bảng `course_reviews` có unique `(course_id, user_id)`, tức mỗi học viên chỉ một đánh giá cho mỗi khóa. Gửi đánh giá bằng `PUT /reviews/me` theo kiểu **upsert** (chưa có thì tạo, có rồi thì sửa), nên gọi nhiều lần vẫn chỉ có một bản ghi (lũy đẳng, đúng nghĩa của PUT). Thời điểm sửa do `@PreUpdate` tự cập nhật.
+  - Thống kê bằng **một câu `GROUP BY rating`**: từ số lượng của từng mức sao tính ra điểm trung bình, tổng số và biểu đồ phân bố, không cần thêm câu `AVG` hay `COUNT` riêng.
+  - `GET /reviews/me` trả **204** khi chưa đánh giá. "Chưa có" không phải lỗi, nên không dùng 404 (404 dành cho khóa học không tồn tại).
+  - Danh sách công khai chỉ hiện **tên**, không hiện email người viết.
+  - Thêm bảng `course_reviews` thì phải sửa luôn `deleteCourse` (đúng bài học ở câu 113).
+
 ### 1.3. Transaction
 - **Propagation mặc định là `REQUIRED`:** method gọi method thì chạy **chung một transaction**, lỗi ở đâu cũng rollback cả hai.
 - **`@Transactional` không có tác dụng khi:**
@@ -208,6 +214,17 @@ Cập nhật lần cuối: 19/11/2026.
   - Đổi cấu hình thì phải **khởi động lại backend**. File vượt giới hạn bị chặn ngay ở Tomcat, trước khi vào tới controller.
   - **Khi deploy, nhớ kiểm tra:** Nginx mặc định `client_max_body_size 1m`, phải đặt `2g`, nếu không mọi video đều bị lỗi **413** dù Spring cho phép; tăng thêm `proxy_read_timeout` để upload file lớn qua mạng chậm không bị cắt giữa chừng; và đảm bảo ổ đĩa server còn đủ chỗ.
   - Video quá nặng thì học viên mạng yếu xem bị giật. Hướng phát triển: nén hoặc chuyển mã khi upload (ffmpeg, HLS với nhiều mức chất lượng).
+
+
+### 1.10. Kiểm thử thủ công trên trình duyệt (tư liệu cho chương kiểm thử)
+- **Ngày 29/11/2026:** bạn chạy kịch bản 5 nhóm trên Chrome, với giảng viên ở cửa sổ thường và học viên ở cửa sổ ẩn danh. Kết quả: **đạt hết**.
+  1. **Học và mở khóa bài thi** (khóa 11): ô bài kiểm tra nằm đúng sau bài mở khóa và tự mở khi đủ tiến độ; đổi mức tiến độ thì ô chuyển vị trí; video ngắn hiện số giây.
+  2. **Làm bài thi:** màn hình xác nhận (đồng hồ chưa chạy); chia trang 20 câu; bấm số câu ở trang khác thì tự chuyển trang và cuộn tới; câu chưa lưu có màu vàng và F5 thì trình duyệt hỏi lại; vào lại đúng lượt đang làm; F5 sau khi nộp không mở lượt mới.
+  3. **Xem lại bài:** tô xanh và đỏ đúng; bộ lọc "Câu sai" và "Bỏ trống" đúng.
+  4. **Live:** học viên vào trước giảng viên; hình và tiếng; chia sẻ màn hình (camera ở góc, chữ không bị ngược); dừng chia sẻ bằng thanh của Chrome; chat dạng bong bóng; giảng viên đóng tab rồi vào lại; kết thúc buổi học.
+  5. **Giảng viên:** bảng học viên (tiến độ và điểm); mặc định 50% / 100%; xóa ngân hàng câu hỏi phải gõ XOA.
+- Trước đó: L2 và L3 (hình, tiếng, chat) đã test bằng hai trình duyệt ngày 26/11.
+- **Chưa test bằng trình duyệt:** cảnh báo tự đóng và nút gia hạn (L5b; API đã test). Cách test nhanh là tạm đặt `auto-end-grace-minutes: 0`.
 
 ---
 
@@ -804,6 +821,14 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 **135. Vì sao `correctAnswers` không có trong response lúc đang làm bài?**
 - Bạn trả lời: mọi dữ liệu API trả về đều xem được trong tab Network của DevTools, dù giao diện không hiển thị. Gửi kèm đáp án thì học viên mở Network hoặc dùng script là biết 100% đáp án.
 - Đáp án: đúng. Cách làm trong dự án: dùng **hai DTO riêng**, `ExamQuestionResponse` (không có trường đáp án) và `ReviewQuestionResponse` (có đáp án, chỉ dùng sau khi nộp), thay vì một DTO rồi bật tắt trường bằng `@JsonIgnore`. Với hai DTO, việc lộ đáp án bị **chặn ngay từ cấu trúc code**: trong DTO làm bài, trường đó **không tồn tại**, nên không thể lỡ tay trả về. ✅
+
+**136. Service đã kiểm tra "mỗi học viên một đánh giá" rồi, sao vẫn cần ràng buộc unique trong DB?**
+- Bạn trả lời: hai request đến gần như cùng lúc sẽ cùng lọt qua bước kiểm tra trong service, nên DB có hai đánh giá giống hệt nhau, và client hiển thị hai đánh giá trùng.
+- Đáp án: đúng. Đây là **race condition kiểu "kiểm tra rồi mới làm"**: cả hai request cùng `SELECT`, cùng thấy chưa có, rồi cùng `INSERT`. Hậu quả còn tệ hơn hiển thị trùng: điểm trung bình bị lệch, và `findByCourseIdAndUserId` trả `Optional` nhưng tìm thấy **hai dòng**, nên ném lỗi. Từ đó trở đi, học viên đó mở trang, sửa hay xóa đánh giá đều nhận **500**. Có ràng buộc unique thì request thứ hai bị DB từ chối (409), dữ liệu luôn đúng. **Ràng buộc trong DB là chốt chặn cuối cùng**, giống `@Version` hoặc unique ở các chỗ khác. ✅
+
+**137. Vì sao "chưa đánh giá" trả 204 mà không trả 404?**
+- Bạn trả lời: 404 là tài nguyên được yêu cầu không tồn tại; 204 là tài nguyên có tồn tại nhưng phần thân rỗng.
+- Đáp án: đúng. Ý nghĩa thực tế: frontend **phân biệt được** "khóa học không tồn tại" (404, hiện trang lỗi) với "bạn chưa viết đánh giá" (204, hiện form trống). Ngoài ra, trường hợp bình thường như "chưa đánh giá" không làm Console đỏ lên vì một request lỗi, và không bị axios ném vào `catch`. ✅
 
 ---
 

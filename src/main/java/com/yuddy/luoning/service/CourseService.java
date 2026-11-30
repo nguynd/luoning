@@ -30,6 +30,7 @@ import com.yuddy.luoning.entity.Role;
 import com.yuddy.luoning.entity.User;
 import com.yuddy.luoning.exception.ApiException;
 import com.yuddy.luoning.repository.ChatMessageRepository;
+import com.yuddy.luoning.repository.CourseReviewRepository;
 import com.yuddy.luoning.repository.CourseRepository;
 import com.yuddy.luoning.repository.EnrollmentRepository;
 import com.yuddy.luoning.repository.ExamConfigRepository;
@@ -51,6 +52,7 @@ public class CourseService {
     private final ExamConfigRepository examConfigRepository;
     private final LiveSessionRepository liveSessionRepository;
     private final ChatMessageRepository chatMessageRepository;
+    private final CourseReviewRepository courseReviewRepository;
 
     public CourseService(CourseRepository courseRepository,
             UserService userService,
@@ -61,7 +63,8 @@ public class CourseService {
             QuestionRepository questionRepository,
             ExamConfigRepository examConfigRepository,
             LiveSessionRepository liveSessionRepository,
-            ChatMessageRepository chatMessageRepository) {
+            ChatMessageRepository chatMessageRepository,
+            CourseReviewRepository courseReviewRepository) {
         this.courseRepository = courseRepository;
         this.userService = userService;
         this.lessonRepository = lessonRepository;
@@ -72,6 +75,7 @@ public class CourseService {
         this.examConfigRepository = examConfigRepository;
         this.liveSessionRepository = liveSessionRepository;
         this.chatMessageRepository = chatMessageRepository;
+        this.courseReviewRepository = courseReviewRepository;
     }
 
     @Transactional(readOnly = true)
@@ -382,6 +386,7 @@ public class CourseService {
         examConfigRepository.deleteByCourseId(id);
         chatMessageRepository.deleteByCourseId(id);
         liveSessionRepository.deleteByCourseId(id);
+        courseReviewRepository.deleteByCourseId(id);
         if (course.getThumbnailFileName() != null) {
             imageStorageService.deleteAfterCommit(course.getThumbnailFileName());
         }

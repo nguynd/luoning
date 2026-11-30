@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import client from '../api/client'
 import CourseThumbnail from '../components/CourseThumbnail'
 import CourseExamsSection from '../components/CourseExamsSection'
+import CourseReviewsSection from '../components/CourseReviewsSection'
 import ErrorAlert from '../components/ErrorAlert'
 import LiveScheduleSection from '../components/LiveScheduleSection'
 import ProgressBar from '../components/ProgressBar'
@@ -368,6 +369,9 @@ function CourseDetailPage() {
               <BulletList items={course.targetAudience} />
             </Section>
           )}
+
+          {/* Ai cung xem duoc danh gia; chi hoc vien da dang ky moi viet duoc */}
+          <CourseReviewsSection courseId={course.id} canReview={enrolled} />
         </div>
       </div>
     </main>
