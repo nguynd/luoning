@@ -2,9 +2,11 @@ package com.yuddy.luoning.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-public record CourseStats(long lessonCount, long totalDurationSeconds, long studentCount) {
+// averageRating: diem trung binh 1 chu so (0 = chua co danh gia), reviewCount: so danh gia
+public record CourseStats(long lessonCount, long totalDurationSeconds, long studentCount,
+        double averageRating, long reviewCount) {
 
-    public static final CourseStats EMPTY = new CourseStats(0, 0, 0);
+    public static final CourseStats EMPTY = new CourseStats(0, 0, 0, 0, 0);
 
     @JsonProperty
     public double totalHours() {

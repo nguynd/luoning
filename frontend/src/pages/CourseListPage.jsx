@@ -9,6 +9,7 @@ import ErrorAlert from '../components/ErrorAlert'
 import Pagination from '../components/Pagination'
 import NotFoundPage from './NotFoundPage'
 import { cardClass, inputClass, mutedTextClass, primaryButtonClass } from '../styles'
+import StarRating from '../components/StarRating'
 import { formatPrice, formatTotalDuration } from '../utils/format'
 
 // "12 bai · 3 giờ 20 phút" (an phan thoi luong neu chua co video)
@@ -25,9 +26,19 @@ function CourseMeta({ stats }) {
   }
   const duration = formatTotalDuration(stats.totalDurationSeconds)
   return (
-    <p className={`text-sm ${mutedTextClass}`}>
-      {stats.lessonCount} bài{duration && ` · ${duration}`}
-    </p>
+    <>
+      {/* Giong Udemy: 4,7 ★★★★★ (128). Chua co danh gia -> an dong nay, khong hien "0 sao" */}
+      {stats.reviewCount > 0 && (
+        <p className="flex items-center gap-1 text-sm">
+          <strong className="text-amber-700 dark:text-amber-400">{stats.averageRating.toLocaleString('vi-VN')}</strong>
+          <StarRating value={stats.averageRating} size="text-sm" />
+          <span className={mutedTextClass}>({stats.reviewCount})</span>
+        </p>
+      )}
+      <p className={`text-sm ${mutedTextClass}`}>
+        {stats.lessonCount} bài{duration && ` · ${duration}`}
+      </p>
+    </>
   )
 }
 

@@ -36,6 +36,9 @@ app:
     image-dir: uploads/images
     # Frontend se tu thu nho anh truoc khi gui; gioi han nay chan nguoi goi API truc tiep
     image-max-size: 5MB
+    # Tai lieu PDF dinh kem bai giang (M1)
+    material-dir: uploads/materials
+    material-max-size: 20MB
   admin:
     email: ${ADMIN_EMAIL}
     password: ${ADMIN_PASSWORD}

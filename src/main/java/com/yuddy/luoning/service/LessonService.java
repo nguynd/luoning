@@ -18,6 +18,7 @@ import com.yuddy.luoning.dto.LessonResponse;
 import com.yuddy.luoning.entity.Course;
 import com.yuddy.luoning.entity.Lesson;
 import com.yuddy.luoning.exception.ApiException;
+import com.yuddy.luoning.repository.LessonMaterialRepository;
 import com.yuddy.luoning.repository.LessonProgressRepository;
 import com.yuddy.luoning.repository.LessonRepository;
 import com.yuddy.luoning.security.VideoTokenService;
@@ -31,6 +32,8 @@ public class LessonService {
     private final EnrollmentService enrollmentService;
     private final VideoStorageService videoStorageService;
     private final VideoTokenService videoTokenService;
+    private final LessonMaterialRepository materialRepository;
+    private final MaterialStorageService materialStorageService;
     private final String publicBaseUrl;
 
     public LessonService(LessonRepository lessonRepository,
@@ -39,6 +42,8 @@ public class LessonService {
             EnrollmentService enrollmentService,
             VideoStorageService videoStorageService,
             VideoTokenService videoTokenService,
+            LessonMaterialRepository materialRepository,
+            MaterialStorageService materialStorageService,
             @Value("${app.public-base-url}") String publicBaseUrl) {
         this.lessonRepository = lessonRepository;
         this.progressRepository = progressRepository;
@@ -46,6 +51,8 @@ public class LessonService {
         this.enrollmentService = enrollmentService;
         this.videoStorageService = videoStorageService;
         this.videoTokenService = videoTokenService;
+        this.materialRepository = materialRepository;
+        this.materialStorageService = materialStorageService;
         this.publicBaseUrl = publicBaseUrl;
     }
 
@@ -156,6 +163,9 @@ public class LessonService {
         }
         // Tien do cua hoc vien trong bai nay tro toi bai (khoa ngoai) -> xoa truoc
         progressRepository.deleteByLessonId(lessonId);
+        // Tai lieu PDF cung tro toi bai: xoa file (sau commit) + dong trong DB
+        materialRepository.findFileNamesByLessonId(lessonId).forEach(materialStorageService::deleteAfterCommit);
+        materialRepository.deleteByLessonId(lessonId);
         lessonRepository.delete(lesson);
 
         // Danh so lai cac bai con lai de khong bi hong thu tu (1, 2, 4 → 1, 2, 3)
@@ -198,6 +208,27 @@ public class LessonService {
             throw ApiException.notFound("Bai giang chua co video");
         }
         return videoStorageService.load(lesson.getVideoFileName());
+    }
+
+    // Tai lieu (M1): nguoi goi phai xem duoc DAY DU bai (hoc vien da dang ky / giang vien / admin).
+    // Bai "xem thu" mo video cho khach nhung KHONG mo tai lieu. Khach -> 401, chua dang ky -> 403
+    @Transactional(readOnly = true)
+    public Lesson requireFullAccess(Long courseId, Long lessonId, Long userId) {
+        courseService.findVisibleCourse(courseId, userId); // khoa nhap -> 404 voi nguoi ngoai
+        Lesson lesson = findLesson(courseId, lessonId);
+        if (!hasFullAccess(lesson, userId)) {
+            if (userId == null) {
+                throw ApiException.unauthorized("Dang nhap va dang ky khoa hoc de xem tai lieu");
+            }
+            throw ApiException.forbidden("Ban chua dang ky khoa hoc nay");
+        }
+        return lesson;
+    }
+
+    // Chi giang vien cua khoa (404 / 403 giong cac thao tac sua bai khac)
+    public Lesson findOwnedLesson(Long courseId, Long lessonId, Long userId) {
+        courseService.findOwnedCourse(courseId, userId);
+        return findLesson(courseId, lessonId);
     }
 
     // Bai giang phai thuoc dung khoa hoc tren URL

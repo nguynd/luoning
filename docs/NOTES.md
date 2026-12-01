@@ -42,6 +42,11 @@ Cập nhật lần cuối: 19/11/2026.
   - Danh sách công khai chỉ hiện **tên**, không hiện email người viết.
   - Thêm bảng `course_reviews` thì phải sửa luôn `deleteCourse` (đúng bài học ở câu 113).
 
+- **Lỗi 500 khi test M1 (ngày 01/12): `TransientPropertyValueException`.** Trong `deleteLesson`, code **tải các entity `LessonMaterial`** lên để lấy tên file, nên chúng nằm trong persistence context ở trạng thái đang được quản lý. Sau đó code xóa chúng bằng **câu `delete` hàng loạt của JPQL**, câu này đi thẳng xuống DB mà không báo cho persistence context. Lúc xóa bài, Hibernate flush, thấy các entity "vẫn còn sống" trỏ tới bài vừa bị xóa, nên báo lỗi.
+  - **Cách sửa:** chỉ truy vấn **tên file** (`select m.fileName ...`), không tải entity.
+  - **Quy tắc:** đừng trộn entity đã tải với `@Modifying` delete trên cùng các dòng đó. Nếu bắt buộc phải trộn thì dùng `@Modifying(clearAutomatically = true)`.
+- **Tài liệu PDF (M1):** kiểm tra 5 byte đầu tiên là `%PDF-` (magic bytes), không tin đuôi file. Tối đa 20 MB một file và 10 file một bài. File lưu với tên UUID; tên gốc lưu trong DB và trả về qua `Content-Disposition: inline; filename*=UTF-8''...`, để giữ dấu tiếng Việt và cho trình duyệt **mở xem** thay vì bắt tải về. Quyền tải giống quyền xem bài, riêng bài xem thử thì khách **không** được tải tài liệu. Xóa bài hoặc xóa khóa thì xóa cả tài liệu và file (sau commit).
+
 ### 1.3. Transaction
 - **Propagation mặc định là `REQUIRED`:** method gọi method thì chạy **chung một transaction**, lỗi ở đâu cũng rollback cả hai.
 - **`@Transactional` không có tác dụng khi:**
@@ -829,6 +834,41 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 **137. Vì sao "chưa đánh giá" trả 204 mà không trả 404?**
 - Bạn trả lời: 404 là tài nguyên được yêu cầu không tồn tại; 204 là tài nguyên có tồn tại nhưng phần thân rỗng.
 - Đáp án: đúng. Ý nghĩa thực tế: frontend **phân biệt được** "khóa học không tồn tại" (404, hiện trang lỗi) với "bạn chưa viết đánh giá" (204, hiện form trống). Ngoài ra, trường hợp bình thường như "chưa đánh giá" không làm Console đỏ lên vì một request lỗi, và không bị axios ném vào `catch`. ✅
+
+**138. Đã tải trang 1 (đánh giá 1–10), có người gửi đánh giá mới, rồi bấm "Xem thêm": đánh giá nào bị hiện hai lần?**
+- Bạn trả lời: đánh giá cuối trang 1 sẽ hiện thêm một lần ở đầu trang 2.
+- Đáp án: đúng. Đánh giá mới chen lên đầu, đẩy mọi thứ lùi một vị trí, nên đánh giá thứ 10 cũ trở thành phần tử đầu tiên của trang 2. Còn một nguyên nhân nữa: danh sách sắp theo **thời điểm sửa**, nên ai **sửa** đánh giá cũng làm đánh giá đó nhảy lên đầu. Vì vậy phải **lọc trùng theo `id`** khi nối thêm. Muốn chặt chẽ hơn thì dùng **phân trang theo con trỏ** (lấy những đánh giá cũ hơn đánh giá cuối cùng đã tải), thay cho phân trang theo số trang. ✅
+
+**139. Vì sao `StarRating` hiện được sao lẻ, không làm tròn 4,3 thành 4 sao?**
+- Bạn trả lời: làm tròn thì sai lệch khá nhiều (4,4 thành 4); và bên cạnh hàng sao có hiện con số 4,3, nếu sao chỉ hiện 4 thì không khớp.
+- Đáp án: đúng. Thêm: làm tròn còn làm **mất khả năng so sánh**, vì 4,4 và 3,6 sẽ trông giống hệt nhau (đều 4 sao). Một cách trung gian là làm tròn tới **nửa sao** (kiểu Amazon). Kỹ thuật cắt theo chiều rộng thì hiện chính xác mà không cần ảnh SVG riêng cho từng mức. ✅
+
+**140. Tính điểm trung bình bằng `AVG()` mỗi lần tải trang, hay lưu sẵn cột `averageRating` trong bảng `courses`?**
+- Bạn trả lời: lưu sẵn phù hợp khi lượt đọc rất nhiều, và truy vấn tổng hợp trở thành nút thắt hiệu năng.
+- Đáp án: đúng về **thời điểm chuyển**, nhưng thiếu phần so sánh.
+  - **Tính lại mỗi lần:** luôn đúng, không bao giờ lệch, code đơn giản. Đổi lại, mỗi trang tốn thêm một câu `GROUP BY` (có index `course_id` nên vẫn nhanh).
+  - **Lưu sẵn** (denormalize): đọc rất nhanh, sắp xếp theo điểm cũng dễ. Đổi lại, phải cập nhật ở **mọi chỗ** thêm, sửa hay xóa đánh giá; quên một chỗ là số liệu **lệch âm thầm**. Hai người đánh giá cùng lúc còn có thể ghi đè số của nhau, nên phải dùng câu `UPDATE` cộng dồn hoặc tính lại từ đầu trong cùng transaction.
+  - Quy mô đồ án thì tính lại là hợp lý. ⚠️
+
+**141. Vì sao khóa chưa có đánh giá thì ẩn dòng sao, không hiện "0 ★☆☆☆☆ (0)"?**
+- Bạn trả lời: tránh hiểu nhầm khóa bị chấm 0 điểm; phân biệt "chưa có dữ liệu" với giá trị 0 thật; giao diện gọn hơn.
+- Đáp án: đúng. Ở đây 0 còn là **giá trị không thể có**, vì đánh giá thấp nhất là 1 sao. Vậy nên hiện "0 sao" là hiện một con số sai, chứ không chỉ là dễ gây hiểu nhầm. Backend trả `averageRating = 0` cho tiện, còn frontend dựa vào `reviewCount > 0` để quyết định có hiện hay không. Cùng tinh thần với câu 116 (`null` khác `0`). ✅
+
+**142. Vì sao tải tài liệu phải qua API kiểm tra quyền, không phục vụ thẳng thư mục `uploads/materials` như file tĩnh, dù tên file là UUID khó đoán?**
+- Bạn trả lời: nếu phục vụ như file tĩnh thì ai biết URL cũng truy cập được mà không cần đăng nhập; UUID không thay thế được cơ chế phân quyền.
+- Đáp án: đúng. "Khó đoán" khác với "bí mật": URL rất dễ **bị lộ**, qua việc học viên gửi link cho bạn bè, qua lịch sử trình duyệt, log của proxy, hay header `Referer`. Ngoài ra, URL tĩnh **không thu hồi được**: học viên hủy khóa hoặc bị khóa tài khoản thì link vẫn mở được mãi. Đi qua API thì **mỗi lần tải đều kiểm tra quyền tại thời điểm đó**. ✅
+
+**143. Vì sao PDF tải bằng axios kèm header rồi dùng blob, còn video lại dùng được `<video src>` trực tiếp?**
+- Bạn trả lời: PDF dùng axios vì cần gửi JWT trong header. Video cần stream và tua, không nên tải hết thành blob ngay từ đầu. Video truy cập trực tiếp không có nghĩa là công khai; có thể bảo vệ bằng signed URL hoặc cookie.
+- Đáp án: đúng. Thẻ `<a href>` và `<video src>` **không gắn được header `Authorization`**. Dự án bảo vệ video đúng bằng cách bạn nêu: **signed URL**, tức `VideoTokenService` tạo token ngắn hạn gắn với `lessonId`, đặt vào query string. Nhờ vậy trình duyệt gửi được các request `Range` để tua mà không cần header. PDF nhỏ (tối đa 20 MB) nên tải cả file thành blob là hợp lý. ✅
+
+**144. Vì sao phải gọi `URL.revokeObjectURL`?**
+- Bạn trả lời: `createObjectURL` tạo một URL tạm trỏ tới blob trong bộ nhớ; không thu hồi thì blob vẫn chiếm bộ nhớ, ví dụ 30 file × 15 MB ≈ 450 MB.
+- Đáp án: đúng. Điểm then chốt: chừng nào URL còn tồn tại thì blob **không bị dọn rác**, vì trình duyệt không biết lúc nào bạn còn dùng URL đó. URL chỉ tự mất khi **tải lại hoặc đóng trang**. Với một ứng dụng một trang (SPA) như dự án, học viên có thể ở lại cả buổi mà không tải lại trang lần nào, nên bộ nhớ cứ tăng dần, tức là **rò rỉ bộ nhớ**. Dự án thu hồi sau 60 giây, vì thu hồi ngay thì tab mới chưa kịp đọc xong dữ liệu. ✅
+
+**145. Vì sao mở tab trống trước `await` thì được, sau `await` thì bị chặn?**
+- Bạn trả lời: trình duyệt chỉ cho mở popup khi gắn trực tiếp với hành động của người dùng (cú bấm). Trước `await` vẫn nằm trong luồng xử lý sự kiện click; sau `await` thì mất quyền này. Popup blocker sinh ra để chặn quảng cáo và tab không mong muốn.
+- Đáp án: đúng. Tên chính thức của cơ chế này là **"user activation"** (kích hoạt bởi người dùng). Ở Chrome, quyền này chỉ tồn tại vài giây sau cú bấm và **dùng một lần là hết**. Nếu tải file mất lâu hơn khoảng thời gian đó (file nặng, mạng chậm) thì `window.open` sau `await` chắc chắn bị chặn. Vì vậy phải mở tab trống ngay khi bấm, rồi mới gán địa chỉ vào tab đó. ✅
 
 ---
 

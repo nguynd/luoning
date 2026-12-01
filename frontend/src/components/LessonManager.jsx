@@ -3,6 +3,7 @@ import client from '../api/client'
 import ErrorAlert from './ErrorAlert'
 import { cardClass, dangerButtonClass, inputClass, mutedTextClass, primaryButtonClass, secondaryButtonClass } from '../styles'
 import { formatDuration } from '../utils/format'
+import LessonMaterialsPanel from './LessonMaterialsPanel'
 
 const smallButton = 'px-2 py-1 text-sm'
 // O nhap nam cung hang voi nut: bo khoang cach phia tren cua inputClass
@@ -20,6 +21,8 @@ function LessonManager({ courseId, onLessonsChange }) {
   const [editingId, setEditingId] = useState(null)
   const [editTitle, setEditTitle] = useState('')
   const [upload, setUpload] = useState(null) // { lessonId, percent }
+  const [materialsOpenId, setMaterialsOpenId] = useState(null) // bai dang mo khung tai lieu
+  const [materialCounts, setMaterialCounts] = useState({}) // { lessonId: so tai lieu } (biet sau khi mo khung)
 
   useEffect(() => {
     client.get(`/courses/${courseId}/lessons`)
@@ -217,9 +220,28 @@ function LessonManager({ courseId, onLessonsChange }) {
                     disabled={busy}
                     onClick={() => { setEditingId(lesson.id); setEditTitle(lesson.title) }}
                   >Đổi tên</button>
+                  <button
+                    className={`${secondaryButtonClass} ${smallButton}`}
+                    type="button"
+                    aria-expanded={materialsOpenId === lesson.id}
+                    onClick={() => setMaterialsOpenId(materialsOpenId === lesson.id ? null : lesson.id)}
+                  >
+                    📄 Tài liệu{materialCounts[lesson.id] !== undefined && ` (${materialCounts[lesson.id]})`}
+                  </button>
                   <button className={`${dangerButtonClass} ${smallButton}`} type="button" disabled={busy} onClick={() => handleDelete(lesson)}>
                     Xóa
                   </button>
+                </div>
+              )}
+              {/* basis-full: khung tai lieu xuong dong rieng, rong het dong bai */}
+              {materialsOpenId === lesson.id && (
+                <div className="basis-full">
+                  <LessonMaterialsPanel
+                    courseId={courseId}
+                    lessonId={lesson.id}
+                    // Tra lai DUNG object cu neu so khong doi -> React bo qua render, khong lap vo han
+                    onCountChange={(count) => setMaterialCounts((prev) => (prev[lesson.id] === count ? prev : { ...prev, [lesson.id]: count }))}
+                  />
                 </div>
               )}
             </li>

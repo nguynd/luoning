@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import client from '../api/client'
 import ErrorAlert from '../components/ErrorAlert'
+import LessonMaterials from '../components/LessonMaterials'
 import { useAuth } from '../context/AuthContext'
 import useLessonProgress from '../hooks/useLessonProgress'
 import { cardClass, mutedTextClass, primaryButtonClass } from '../styles'
@@ -159,6 +160,9 @@ function LessonPage() {
         </div>
 
         <h1 className="mt-4 text-2xl font-bold wrap-anywhere">{lesson.orderIndex}. {lesson.title}</h1>
+
+        {/* Tai lieu chi cho nguoi co quyen day du; key: doi bai -> tai lai tu dau */}
+        {lesson.fullAccess && <LessonMaterials key={lesson.id} courseId={courseId} lessonId={lesson.id} />}
 
         {trackProgress && exams
           .filter((exam) => exam.unlockLessonId === lesson.id && examState(exam) === 'ready' && exam.status !== 'SUBMITTED')

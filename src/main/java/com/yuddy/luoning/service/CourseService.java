@@ -31,6 +31,7 @@ import com.yuddy.luoning.entity.User;
 import com.yuddy.luoning.exception.ApiException;
 import com.yuddy.luoning.repository.ChatMessageRepository;
 import com.yuddy.luoning.repository.CourseReviewRepository;
+import com.yuddy.luoning.repository.LessonMaterialRepository;
 import com.yuddy.luoning.repository.CourseRepository;
 import com.yuddy.luoning.repository.EnrollmentRepository;
 import com.yuddy.luoning.repository.ExamConfigRepository;
@@ -53,6 +54,8 @@ public class CourseService {
     private final LiveSessionRepository liveSessionRepository;
     private final ChatMessageRepository chatMessageRepository;
     private final CourseReviewRepository courseReviewRepository;
+    private final LessonMaterialRepository materialRepository;
+    private final MaterialStorageService materialStorageService;
 
     public CourseService(CourseRepository courseRepository,
             UserService userService,
@@ -64,7 +67,9 @@ public class CourseService {
             ExamConfigRepository examConfigRepository,
             LiveSessionRepository liveSessionRepository,
             ChatMessageRepository chatMessageRepository,
-            CourseReviewRepository courseReviewRepository) {
+            CourseReviewRepository courseReviewRepository,
+            LessonMaterialRepository materialRepository,
+            MaterialStorageService materialStorageService) {
         this.courseRepository = courseRepository;
         this.userService = userService;
         this.lessonRepository = lessonRepository;
@@ -76,6 +81,8 @@ public class CourseService {
         this.liveSessionRepository = liveSessionRepository;
         this.chatMessageRepository = chatMessageRepository;
         this.courseReviewRepository = courseReviewRepository;
+        this.materialRepository = materialRepository;
+        this.materialStorageService = materialStorageService;
     }
 
     @Transactional(readOnly = true)
@@ -108,13 +115,20 @@ public class CourseService {
         }
         for (var row : lessonRepository.statsByCourseIds(courseIds)) {
             CourseStats old = result.get(row.getCourseId());
-            result.put(row.getCourseId(),
-                    new CourseStats(row.getLessonCount(), row.getTotalDurationSeconds(), old.studentCount()));
+            result.put(row.getCourseId(), new CourseStats(row.getLessonCount(), row.getTotalDurationSeconds(),
+                    old.studentCount(), old.averageRating(), old.reviewCount()));
         }
         for (var row : enrollmentRepository.countByCourseIds(courseIds)) {
             CourseStats old = result.get(row.getCourseId());
-            result.put(row.getCourseId(),
-                    new CourseStats(old.lessonCount(), old.totalDurationSeconds(), row.getStudentCount()));
+            result.put(row.getCourseId(), new CourseStats(old.lessonCount(), old.totalDurationSeconds(),
+                    row.getStudentCount(), old.averageRating(), old.reviewCount()));
+        }
+        for (var row : courseReviewRepository.ratingByCourseIds(courseIds)) {
+            CourseStats old = result.get(row.getCourseId());
+            // 4.666 -> 4.7 (giong ReviewSummaryResponse)
+            double average = Math.round(row.getAverage() * 10.0) / 10.0;
+            result.put(row.getCourseId(), new CourseStats(old.lessonCount(), old.totalDurationSeconds(),
+                    old.studentCount(), average, row.getReviewCount()));
         }
         return result;
     }
@@ -378,6 +392,9 @@ public class CourseService {
                 videoStorageService.deleteAfterCommit(lesson.getVideoFileName());
             }
         }
+        // Tai lieu tro toi bai -> xoa TRUOC bai (con truoc, cha sau)
+        materialRepository.findFileNamesByCourseId(id).forEach(materialStorageService::deleteAfterCommit);
+        materialRepository.deleteByCourseId(id);
         lessonRepository.deleteAll(lessons);
         // Cac bang con khac cung tro toi khoa hoc. Truoc day quen xoa -> khoa da co cau hoi/buoi live
         // thi XOA LOI (vi pham khoa ngoai, nguoi dung nhan 409 "du lieu khong hop le" kho hieu).

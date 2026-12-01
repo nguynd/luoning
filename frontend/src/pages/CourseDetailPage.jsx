@@ -8,6 +8,7 @@ import ErrorAlert from '../components/ErrorAlert'
 import LiveScheduleSection from '../components/LiveScheduleSection'
 import ProgressBar from '../components/ProgressBar'
 import ReasonForm from '../components/ReasonForm'
+import StarRating from '../components/StarRating'
 import { useAuth } from '../context/AuthContext'
 import { cardClass, mutedTextClass, primaryButtonClass } from '../styles'
 import { lastCourseListUrl } from '../utils/courseListUrl'
@@ -263,8 +264,15 @@ function CourseDetailPage() {
               Giảng viên: <span className="font-semibold text-white">{course.instructorName}</span>
             </p>
             {stats && (
-              <p className="mt-2 text-sm text-slate-300">
-                {stats.studentCount} học viên · {stats.lessonCount} bài{totalDuration && ` · ${totalDuration}`}
+              <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-slate-300">
+                {stats.reviewCount > 0 && (
+                  <>
+                    <strong className="text-amber-400">{stats.averageRating.toLocaleString('vi-VN')}</strong>
+                    <StarRating value={stats.averageRating} size="text-sm" />
+                    <span>({stats.reviewCount} đánh giá) ·</span>
+                  </>
+                )}
+                <span>{stats.studentCount} học viên · {stats.lessonCount} bài{totalDuration && ` · ${totalDuration}`}</span>
               </p>
             )}
           </div>
