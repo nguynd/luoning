@@ -4,18 +4,26 @@ import com.yuddy.luoning.dto.CreatePaymentResponse;
 import com.yuddy.luoning.dto.PaymentResponse;
 import com.yuddy.luoning.security.CurrentUser;
 import com.yuddy.luoning.service.PaymentService;
+import com.yuddy.luoning.service.PaymentService.IpnResult;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 @RestController
 public class PaymentController {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentController.class);
 
     private final PaymentService paymentService;
 
@@ -35,6 +43,21 @@ public class PaymentController {
     @GetMapping("/api/payments/{paymentId}")
     public PaymentResponse getPayment(@PathVariable Long paymentId, @AuthenticationPrincipal Jwt jwt) {
         return paymentService.getMyPayment(paymentId, CurrentUser.id(jwt));
+    }
+
+    // VNPay goi (server -> server, qua ngrok khi dev): GET /api/payments/vnpay/ipn?vnp_Amount=...&vnp_SecureHash=...
+    // Cong khai (khong co JWT) -> bao ve bang CHU KY, khong bang dang nhap.
+    // LUON tra 200 + JSON {RspCode, Message}; loi bat ngo -> "99" de VNPay gui lai sau
+    @GetMapping("/api/payments/vnpay/ipn")
+    public Map<String, String> vnpayIpn(@RequestParam Map<String, String> params) {
+        IpnResult result;
+        try {
+            result = paymentService.handleIpn(params);
+        } catch (RuntimeException e) {
+            log.error("Loi xu ly IPN, TxnRef={}", params.get("vnp_TxnRef"), e);
+            result = IpnResult.UNKNOWN_ERROR;
+        }
+        return Map.of("RspCode", result.rspCode(), "Message", result.message());
     }
 
     // VNPay bat buoc gui IP nguoi mua. Qua proxy (ngrok, Nginx) thi IP that nam trong X-Forwarded-For.

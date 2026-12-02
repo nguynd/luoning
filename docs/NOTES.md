@@ -87,6 +87,10 @@ Cập nhật lần cuối: 19/11/2026.
 - Đăng ký thẳng một khóa có phí giờ trả **402 Payment Required**. Khóa miễn phí vẫn đăng ký thẳng như cũ.
 - `vnp_ReturnUrl` có kèm `?paymentId=...`, để trang kết quả biết phải hỏi server về đơn nào.
 - **Kiểm tra trên sandbox thật (02/12):** link đúng chữ ký thì VNPay trả **302 sang `PaymentMethod.html`**; chữ ký sai thì chuyển sang trang lỗi **mã 70**.
+- **IPN (V2, `GET /api/payments/vnpay/ipn`, công khai):** API này được bảo vệ bằng **chữ ký**, không phải bằng đăng nhập. Thứ tự kiểm tra: chữ ký (sai thì `97`) → tìm đơn theo `vnp_TxnRef` (không thấy thì `01`) → số tiền ×100 khớp đơn (sai thì `04`) → đơn còn PENDING (không còn thì `02`, lũy đẳng). Thành công khi `vnp_ResponseCode = 00` **và** `vnp_TransactionStatus = 00`, khi đó chuyển PAID và tạo enrollment. Thất bại (ví dụ `24` là khách bấm hủy) thì chuyển FAILED, nhưng **vẫn trả `00`**, vì `00` nghĩa là "đã ghi nhận kết quả". Lỗi bất ngờ thì trả `99` để VNPay gửi lại. API **luôn trả HTTP 200 kèm JSON**.
+  - **Khóa dòng `SELECT ... FOR UPDATE`** (`@Lock(PESSIMISTIC_WRITE)`): hai IPN đến cùng lúc thì request thứ hai phải chờ, rồi thấy đơn đã xử lý. Đã test bằng hai luồng chạy song song, kết quả là `00` và `02`.
+  - Học viên đã có khóa (ví dụ trả tiền hai lần từ hai tab) thì chỉ chuyển PAID, không tạo enrollment trùng, và **ghi log để hoàn tiền**.
+  - Test bằng IPN giả lập, ký bằng khóa thật đọc từ `.env`. Học viên test `hv-p1` giờ đã có khóa «An toàn thông tin cơ bản» (id 49) qua thanh toán giả lập.
 - Mỗi lần test, nhớ bật cả backend lẫn `ngrok http --domain=sprig-sulfate-karaoke.ngrok-free.dev 8080` (bản ngrok 3.3.1 cài qua winget dùng `--domain`, không có `--url`).
 
 ### 1.5. Bài thi
@@ -890,6 +894,14 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 **147. Chữ ký IPN đã đúng, sao vẫn phải đối chiếu số tiền?**
 - Bạn trả lời: chữ ký chỉ chứng minh gói tin đúng là của VNPay và không bị sửa trên đường truyền; nó không chứng minh giao dịch khớp với giá trị đơn hàng trong hệ thống. Phải đối chiếu số tiền để chặn tấn công hạ giá ở bước khởi tạo thanh toán.
 - Đáp án: đúng. VNPay ký **đúng con số mà nó nhận được lúc tạo giao dịch**. Nếu con số đó sai từ đầu (link thanh toán bị dựng lại với số tiền khác, hoặc lỗi code lấy giá từ request của client), thì chữ ký vẫn đúng mà tiền vẫn thiếu. Vì vậy server phải so với **số tiền đã lưu trong bảng `payments` lúc tạo đơn**, không so với giá khóa học hiện tại, vì giảng viên có thể đã đổi giá trong lúc khách đang thanh toán. ✅
+
+**148. Lộ `vnp_HashSecret` (ví dụ lỡ commit `.env`) thì kẻ xấu làm được gì?**
+- Bạn trả lời: đây là khóa đối xứng dùng để xác thực giữa hệ thống và VNPay; lộ khóa thì kẻ xấu có thể mạo danh cả hai phía.
+- Đáp án: đúng nhưng còn chung chung. Hậu quả cụ thể và nguy hiểm nhất: kẻ xấu **tự dựng một gói IPN "thanh toán thành công"** có chữ ký hợp lệ rồi gọi thẳng vào `/api/payments/vnpay/ipn`. Server tin là VNPay gọi, nên chuyển đơn sang PAID và **mở khóa học mà không ai trả đồng nào**. Việc kiểm tra số tiền cũng không cứu được, vì kẻ xấu tự điền đúng số tiền. Cách xử lý: **đổi khóa ngay** trên trang quản trị merchant. Xóa file khỏi repo là **không đủ**, vì khóa vẫn còn trong **lịch sử git**. Phòng trước: `.env` nằm trong `.gitignore` (đã kiểm tra), và không bao giờ in khóa ra log. ⚠️
+
+**149. Vì sao phải sắp xếp tham số theo tên trước khi ký?**
+- Bạn trả lời: HMAC-SHA512 có hiệu ứng tuyết lở: đổi một ký tự hay đảo vị trí hai tham số là chữ ký thay đổi hoàn toàn.
+- Đáp án: đúng. Nghĩa là hai bên phải dựng **cùng một chuỗi, từng byte một**. Mà tham số thì không có thứ tự tự nhiên (`HashMap` duyệt theo thứ tự **không đoán trước được**), nên VNPay quy ước sắp xếp từ a đến z, và code dùng `TreeMap` để luôn ra đúng thứ tự đó. Lệch thứ tự thì: lúc tạo link, VNPay báo **lỗi 70 "sai chữ ký"**; lúc nhận IPN, server mình từ chối **cả giao dịch thật**, nên khách đã bị trừ tiền mà vẫn không vào được khóa học. ✅
 
 ---
 
