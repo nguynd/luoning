@@ -79,6 +79,16 @@ Cập nhật lần cuối: 19/11/2026.
   - **Khóa bị admin gỡ (ARCHIVED và có lý do) thì giảng viên không tự mở lại được**, chỉ được gửi duyệt lại (`allowedTransitions`). Nếu không chặn, giảng viên bấm "Xuất bản lại" là việc gỡ coi như vô tác dụng. Khóa giảng viên tự gỡ thì không có lý do, nên vẫn tự mở lại được.
   - `rejectionReason` dùng chung cho hai trường hợp "từ chối duyệt" và "bị gỡ". Trạng thái (`DRAFT` hay `ARCHIVED`) cho biết đó là trường hợp nào.
 
+### 1.4b. Thanh toán VNPay
+- **Hai đường báo kết quả:** **IPN** (server VNPay gọi thẳng server mình) là **nguồn sự thật duy nhất**, chỉ ở đây mới chuyển sang PAID và tạo enrollment. **Return URL** (trình duyệt được chuyển về) chỉ để hiển thị; trang kết quả hỏi lại server bằng `GET /api/payments/{id}` (câu 146).
+- **Ký (V1, `VnPaySigner`):** sắp xếp tham số theo tên từ a đến z, bỏ tham số rỗng, mã hóa giá trị bằng `URLEncoder` với **US_ASCII** (dấu cách thành `+`, giống hệt code mẫu của VNPay), nối `ten=gia_tri` bằng `&`, rồi tính **HMAC-SHA512** với `vnp_HashSecret` và đổi sang dạng hex. Khi kiểm tra chữ ký phải **bỏ `vnp_SecureHash` và `vnp_SecureHashType`** ra khỏi chuỗi trước khi ký lại. So sánh bằng `MessageDigest.isEqual` (thời gian hằng số). Có 6 unit test, trong đó một test **đối chiếu với thư viện `hmac` của Python**.
+- `vnp_Amount` = số tiền **× 100**. `vnp_CreateDate` và `vnp_ExpireDate` theo **giờ Việt Nam**, định dạng `yyyyMMddHHmmss`. `vnp_OrderInfo` viết không dấu. `vnp_IpAddr`: chạy local thì IPv6 `0:0:0:0:0:0:0:1` được đổi thành `127.0.0.1`; đi qua proxy thì lấy từ `X-Forwarded-For`.
+- **Chốt giá lúc tạo đơn** (`payments.amount`), vì IPN phải đối chiếu với số này chứ không với giá khóa học hiện tại (câu 147).
+- Đăng ký thẳng một khóa có phí giờ trả **402 Payment Required**. Khóa miễn phí vẫn đăng ký thẳng như cũ.
+- `vnp_ReturnUrl` có kèm `?paymentId=...`, để trang kết quả biết phải hỏi server về đơn nào.
+- **Kiểm tra trên sandbox thật (02/12):** link đúng chữ ký thì VNPay trả **302 sang `PaymentMethod.html`**; chữ ký sai thì chuyển sang trang lỗi **mã 70**.
+- Mỗi lần test, nhớ bật cả backend lẫn `ngrok http --domain=sprig-sulfate-karaoke.ngrok-free.dev 8080` (bản ngrok 3.3.1 cài qua winget dùng `--domain`, không có `--url`).
+
 ### 1.5. Bài thi
 - **Snapshot đề thi:** câu hỏi và đáp án được **sao chép** vào lượt thi lúc bắt đầu. Sửa hoặc xóa câu trong ngân hàng không ảnh hưởng bài đã thi. Mặt trái là sửa đáp án sai trong ngân hàng thì **điểm cũ không đổi**; muốn sửa điểm phải có tính năng chấm lại (hướng phát triển).
 - **Dùng `Double` (có thể null) cho điểm:** `null` là chưa thi, khác với 0 điểm.
@@ -869,6 +879,17 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 **145. Vì sao mở tab trống trước `await` thì được, sau `await` thì bị chặn?**
 - Bạn trả lời: trình duyệt chỉ cho mở popup khi gắn trực tiếp với hành động của người dùng (cú bấm). Trước `await` vẫn nằm trong luồng xử lý sự kiện click; sau `await` thì mất quyền này. Popup blocker sinh ra để chặn quảng cáo và tab không mong muốn.
 - Đáp án: đúng. Tên chính thức của cơ chế này là **"user activation"** (kích hoạt bởi người dùng). Ở Chrome, quyền này chỉ tồn tại vài giây sau cú bấm và **dùng một lần là hết**. Nếu tải file mất lâu hơn khoảng thời gian đó (file nặng, mạng chậm) thì `window.open` sau `await` chắc chắn bị chặn. Vì vậy phải mở tab trống ngay khi bấm, rồi mới gán địa chỉ vào tab đó. ✅
+
+**146. Vì sao chỉ cập nhật PAID ở IPN, không cập nhật ở Return URL?**
+- Bạn trả lời: Return URL là chuyển hướng phía trình duyệt, chỉ để hiển thị; IPN là server gọi server, đáng tin và ổn định. Tình huống 1: khách đã bị trừ tiền nhưng hệ thống không ghi nhận đơn. Tình huống 2: kẻ gian giả mạo giao dịch thành công mà không mất tiền.
+- Đáp án: đúng. Cụ thể hóa hai tình huống:
+  - (1) Khách thanh toán xong rồi **đóng tab, mất mạng hay hết pin** trước khi trình duyệt được chuyển về, nên Return URL không bao giờ được gọi. IPN thì VNPay **tự gửi lại** cho tới khi server xác nhận.
+  - (2) Bản thân Return URL **cũng có chữ ký**, nên không sửa tham số được. Nhưng nếu dựa vào nó, kẻ gian có thể **mở lại một URL thành công cũ**, hoặc lập trình viên quên kiểm tra chữ ký ở đó. Có một nguồn sự thật duy nhất (IPN) thì đơn giản và an toàn hơn. Trang kết quả chỉ việc hỏi server "giao dịch này đã PAID chưa".
+  ✅
+
+**147. Chữ ký IPN đã đúng, sao vẫn phải đối chiếu số tiền?**
+- Bạn trả lời: chữ ký chỉ chứng minh gói tin đúng là của VNPay và không bị sửa trên đường truyền; nó không chứng minh giao dịch khớp với giá trị đơn hàng trong hệ thống. Phải đối chiếu số tiền để chặn tấn công hạ giá ở bước khởi tạo thanh toán.
+- Đáp án: đúng. VNPay ký **đúng con số mà nó nhận được lúc tạo giao dịch**. Nếu con số đó sai từ đầu (link thanh toán bị dựng lại với số tiền khác, hoặc lỗi code lấy giá từ request của client), thì chữ ký vẫn đúng mà tiền vẫn thiếu. Vì vậy server phải so với **số tiền đã lưu trong bảng `payments` lúc tạo đơn**, không so với giá khóa học hiện tại, vì giảng viên có thể đã đổi giá trong lúc khách đang thanh toán. ✅
 
 ---
 

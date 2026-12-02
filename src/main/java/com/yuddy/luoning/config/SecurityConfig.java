@@ -70,6 +70,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/courses/*/reviews/me").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/courses/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/courses/*/enroll").hasRole("STUDENT")
+                        // Mua khoa hoc: dat TRUOC rule "POST /api/courses/** chi giang vien"
+                        .requestMatchers(HttpMethod.POST, "/api/courses/*/payments").hasRole("STUDENT")
                         // Phai dat TRUOC quy tac "PUT /api/courses/** chi giang vien" ben duoi (khop quy tac dau tien)
                         .requestMatchers(HttpMethod.PUT, "/api/courses/*/lessons/*/progress").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.POST, "/api/courses/**").hasAnyRole("INSTRUCTOR", "ADMIN")

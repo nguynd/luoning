@@ -44,6 +44,15 @@ app:
     password: ${ADMIN_PASSWORD}
   # Dia chi backend nhin tu trinh duyet, dung de tao link phat video
   public-base-url: http://localhost:8080
+  vnpay:
+    # Lay tu email dang ky sandbox, nam trong .env (KHONG commit)
+    tmn-code: ${VNPAY_TMN_CODE}
+    hash-secret: ${VNPAY_HASH_SECRET}
+    pay-url: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+    # Trinh duyet duoc chuyen ve day sau khi thanh toan (chi de HIEN THI, khong tin ket qua)
+    return-url: http://localhost:5173/payment/result
+    # Link thanh toan het han sau 15 phut
+    expire-minutes: 15
   livekit:
     # Dia chi trinh duyet ket noi toi LiveKit (ws:// khi dev, wss:// khi deploy co HTTPS)
     url: ws://localhost:7880

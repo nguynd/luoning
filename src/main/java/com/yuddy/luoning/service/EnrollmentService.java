@@ -11,6 +11,7 @@ import com.yuddy.luoning.exception.ApiException;
 import com.yuddy.luoning.repository.EnrollmentRepository;
 import com.yuddy.luoning.repository.LessonProgressRepository;
 import com.yuddy.luoning.repository.LessonRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,6 +51,11 @@ public class EnrollmentService {
 
         if (enrollmentRepository.existsByUserIdAndCourseId(userId, courseId)) {
             throw ApiException.conflict("Ban da dang ky khoa hoc nay");
+        }
+        // Khoa co phi: chi vao hoc duoc sau khi VNPay xac nhan thanh toan (IPN), khong dang ky thang.
+        // 402 Payment Required: ma HTTP danh rieng cho "can tra tien"
+        if (course.getPrice() > 0) {
+            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "Khoa hoc co phi, vui long thanh toan qua VNPay");
         }
 
         User user = userService.getById(userId);
