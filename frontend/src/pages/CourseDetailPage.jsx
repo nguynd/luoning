@@ -115,6 +115,21 @@ function CourseDetailPage() {
     }
   }
 
+  // Khoa co phi (V3): tao don + link VNPay roi chuyen ca trang sang VNPay.
+  // Thanh toan xong VNPay chuyen ve /payment/result?paymentId=... (trang do hoi server ket qua)
+  async function handleBuy() {
+    setEnrollError(null)
+    setEnrolling(true)
+    try {
+      const response = await client.post(`/courses/${courseId}/payments`)
+      // href (khong phai navigate): VNPay la trang NGOAI ung dung, khong phai 1 route cua React
+      window.location.href = response.data.paymentUrl
+    } catch (err) {
+      setEnrollError(err)
+      setEnrolling(false) // thanh cong thi giu "dang chuyen..." cho toi khi trang VNPay mo
+    }
+  }
+
   // /courses/9999, /courses/abc, khoa con nhap -> trang 404
   if (courseId === null || isNotFoundError(error)) {
     return <NotFoundPage />
@@ -211,10 +226,21 @@ function CourseDetailPage() {
     if (user.role !== 'STUDENT') {
       return null
     }
+    if (course.price === 0) {
+      return (
+        <button className={`w-full ${primaryButtonClass}`} type="button" onClick={handleEnroll} disabled={enrolling}>
+          {enrolling ? 'Đang đăng ký...' : 'Đăng ký miễn phí'}
+        </button>
+      )
+    }
+    // Khoa co phi: backend chan dang ky thang (402) -> thanh toan qua VNPay
     return (
-      <button className={`w-full ${primaryButtonClass}`} type="button" onClick={handleEnroll} disabled={enrolling}>
-        {enrolling ? 'Đang đăng ký...' : course.price === 0 ? 'Đăng ký miễn phí' : 'Đăng ký học'}
-      </button>
+      <>
+        <button className={`w-full ${primaryButtonClass}`} type="button" onClick={handleBuy} disabled={enrolling}>
+          {enrolling ? 'Đang chuyển sang VNPay...' : 'Mua khóa học'}
+        </button>
+        <p className={`mt-2 text-center text-xs ${mutedTextClass}`}>Thanh toán an toàn qua VNPay (thẻ ATM, Visa, QR)</p>
+      </>
     )
   }
 

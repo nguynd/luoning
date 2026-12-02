@@ -91,6 +91,10 @@ Cập nhật lần cuối: 19/11/2026.
   - **Khóa dòng `SELECT ... FOR UPDATE`** (`@Lock(PESSIMISTIC_WRITE)`): hai IPN đến cùng lúc thì request thứ hai phải chờ, rồi thấy đơn đã xử lý. Đã test bằng hai luồng chạy song song, kết quả là `00` và `02`.
   - Học viên đã có khóa (ví dụ trả tiền hai lần từ hai tab) thì chỉ chuyển PAID, không tạo enrollment trùng, và **ghi log để hoàn tiền**.
   - Test bằng IPN giả lập, ký bằng khóa thật đọc từ `.env`. Học viên test `hv-p1` giờ đã có khóa «An toàn thông tin cơ bản» (id 49) qua thanh toán giả lập.
+- **Giao diện thanh toán (V3):** khóa có phí hiện nút **"Mua khóa học"**, gọi `POST /payments` rồi chuyển hẳn sang VNPay bằng `window.location.href`. VNPay là một trang **bên ngoài** ứng dụng, nên không dùng `navigate` của React Router. Trang `/payment/result?paymentId=...` **hỏi lại server mỗi 2 giây** (tối đa khoảng 30 giây) cho tới khi đơn hết PENDING, vì IPN có thể về **chậm hơn** trình duyệt vài giây. Tham số `vnp_ResponseCode` trên URL **chỉ dùng để chọn câu giải thích** (ví dụ 24 là "Bạn đã hủy giao dịch"), không dùng để quyết định kết quả.
+- **Test thanh toán thật từ đầu đến cuối (02/12, 14:54):** học viên `hv-test32b` mua khóa «CI/CD với GitHub Actions» (349.000 ₫) bằng thẻ NCB test. VNPay thật gọi IPN (`User-Agent: VNPAY GATEWAY/2.0`, IP `58.187.148.92`) qua ngrok về 8080, với `vnp_ResponseCode=00`, `vnp_TransactionStatus=00`, `vnp_TransactionNo=15756553`. Backend trả `{"RspCode":"00","Message":"Confirm Success"}`, tạo enrollment với `pricePaid = 349000`, và xem tiến độ khóa đó trả 200.
+  - **Trường hợp hủy (15:01):** khóa «MongoDB và cơ sở dữ liệu NoSQL» (299.000 ₫), khách bấm hủy trên VNPay. IPN thật về với `vnp_ResponseCode=24`, `vnp_TransactionStatus=02`. Backend trả `00`, chuyển đơn sang FAILED, và **không** tạo enrollment (xem tiến độ trả 403).
+  - **Xem lịch sử request đi qua ngrok:** mở `http://127.0.0.1:4040` (trang theo dõi của ngrok), hoặc gọi API `http://127.0.0.1:4040/api/requests/http`. Ở đó xem được đầy đủ tham số VNPay gửi và nội dung server trả về, tiện để đối soát khi có khiếu nại.
 - Mỗi lần test, nhớ bật cả backend lẫn `ngrok http --domain=sprig-sulfate-karaoke.ngrok-free.dev 8080` (bản ngrok 3.3.1 cài qua winget dùng `--domain`, không có `--url`).
 
 ### 1.5. Bài thi
@@ -903,6 +907,27 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Bạn trả lời: HMAC-SHA512 có hiệu ứng tuyết lở: đổi một ký tự hay đảo vị trí hai tham số là chữ ký thay đổi hoàn toàn.
 - Đáp án: đúng. Nghĩa là hai bên phải dựng **cùng một chuỗi, từng byte một**. Mà tham số thì không có thứ tự tự nhiên (`HashMap` duyệt theo thứ tự **không đoán trước được**), nên VNPay quy ước sắp xếp từ a đến z, và code dùng `TreeMap` để luôn ra đúng thứ tự đó. Lệch thứ tự thì: lúc tạo link, VNPay báo **lỗi 70 "sai chữ ký"**; lúc nhận IPN, server mình từ chối **cả giao dịch thật**, nên khách đã bị trừ tiền mà vẫn không vào được khóa học. ✅
 
+**150. Khách bấm hủy mà IPN vẫn trả `00`, vì sao? Trả `99` thì sao?**
+- Bạn trả lời: `RspCode = 00` nghĩa là "merchant đã tiếp nhận và xử lý xong bản tin IPN", không phải "giao dịch thành công"; kết quả thật nằm ở `vnp_ResponseCode` và `vnp_TransactionStatus` (00 là trả tiền thành công, 24 là khách hủy). Trả `99` thì VNPay hiểu là hệ thống bạn gặp sự cố, nên gọi lại nhiều lần trong nhiều giờ, tốn tài nguyên và làm rác log của cả hai bên.
+- Đáp án: đúng và đầy đủ. Tóm lại: mã trả về cho VNPay là **trạng thái của việc nhận tin**, không phải trạng thái của tiền. ✅
+
+**151. Bỏ khóa `PESSIMISTIC_WRITE`, hai IPN thành công đến cùng lúc thì sao? Unique `(user_id, course_id)` có cứu được không?**
+- Bạn trả lời: hai luồng A và B rơi vào race condition (tranh chấp dữ liệu đồng thời).
+- Đáp án: đúng tên gọi, nhưng **chưa mô tả các bước và chưa trả lời phần unique**. Từng bước:
+  1. A đọc đơn: PENDING. B đọc đơn: **cũng PENDING**, vì A chưa commit.
+  2. A chuyển PAID, kiểm tra thấy chưa có enrollment nên thêm enrollment, rồi commit.
+  3. B cũng chuyển PAID (ghi đè `paidAt`). Lúc B kiểm tra `existsBy...`, có thể A **chưa commit** nên B thấy "chưa có", và B cũng thêm enrollment.
+  4. Lúc B commit, ràng buộc unique **chặn dòng trùng** và ném `DataIntegrityViolationException`. Controller bắt lỗi đó và trả **`99`**, nên VNPay sẽ gửi lại. Lần gửi sau thấy đơn đã PAID nên trả `02`, và mọi thứ ổn định.
+  - Vậy: **unique cứu được dữ liệu** (không có hai enrollment), nhưng phải đi đường vòng qua một lần lỗi và một lần gửi lại. Không có unique thì học viên có **hai enrollment** cho cùng một khóa, và tiến độ, điểm số bị tách làm đôi. Có khóa dòng thì **ngay lần đầu đã ra đúng** (`00` rồi `02`). Đây là cách làm nhiều lớp: khóa dòng để đúng ngay từ đầu, ràng buộc trong DB làm chốt chặn cuối cùng (câu 136). ⚠️
+
+**152. Vì sao trình duyệt quay về nhanh hơn IPN? Trang kết quả chỉ hỏi server một lần thì sao?**
+- Bạn trả lời: Return URL là chuyển hướng ngay trong phiên trình duyệt (vài mili giây), còn IPN phải qua hàng đợi xử lý nền và mở kết nối server-to-server riêng, nên chậm hơn vài trăm mili giây tới vài giây. Chỉ hỏi một lần thì lúc trang mở DB vẫn PENDING, người dùng kẹt ở "Đang chờ" dù đã bị trừ tiền, trừ khi tự F5.
+- Đáp án: đúng. Thực tế khi test, IPN về cùng giây với lúc trình duyệt quay lại, nhưng trên server thật lúc đông khách thì có thể chậm vài giây, nên vẫn phải hỏi lại định kỳ. ✅
+
+**153. ngrok tắt đúng lúc VNPay gọi IPN: hệ thống hồi phục thế nào? Server có thể chủ động hỏi VNPay không?**
+- Bạn trả lời: VNPay xếp IPN lỗi vào hàng đợi và gọi lại định kỳ; hệ thống chỉ tự hồi phục nếu dùng **tên miền cố định**, vì nếu bật lại ngrok mà ra địa chỉ ngẫu nhiên mới thì VNPay không gọi tới được. Chủ động: dùng API **querydr** (truy vấn giao dịch) của VNPay, chạy tác vụ định kỳ mỗi 5–10 phút quét các đơn PENDING quá hạn, nếu VNPay báo đã thu tiền thì tự chuyển PAID và mở khóa học.
+- Đáp án: đúng và rất đầy đủ, đặc biệt ý về tên miền cố định, đúng là lý do đã chọn cách đó ở V0. querydr cộng `@Scheduled` (giống cách tự đóng buổi live) là **cơ chế đối soát** mà hệ thống thanh toán thật đều có. Lịch gọi lại cụ thể là chính sách của VNPay, cần xem tài liệu và không nên ghi con số chắc chắn vào báo cáo. Đã ghi querydr vào hướng phát triển. ✅
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)
@@ -951,6 +976,7 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
   - **Làm ở backend, đúng lúc chép câu hỏi vào `AttemptQuestion`:** đảo các phương án, rồi tính lại chữ cái của đáp án đúng theo thứ tự mới (ví dụ ngân hàng đúng là A, sau khi đảo thành C). Lưu đáp án, chấm điểm, xem lại bài và chấm từng phần đều dùng chữ cái **của bản chép**, nên không phải sửa gì thêm. Frontend cũng không phải sửa. Thứ tự cố định trong một lượt (F5 không nhảy), mỗi lần làm lại thì có thứ tự mới.
   - **Không làm ở frontend:** mỗi lần F5 lại ra thứ tự khác, trang xem lại bài phải đổi chữ cái thêm một lần, và logic chấm điểm với logic hiển thị dễ lệch nhau.
   - **Bẫy:** những phương án như "Cả A và B đều đúng" hay "Tất cả các đáp án trên" thì không đảo được. Đề xuất: câu nào có phương án chứa "cả A", "tất cả", "không có đáp án nào"... thì **giữ nguyên thứ tự** của câu đó. Cách khác là thêm cột "Không đảo" vào file Excel.
+- **Đối soát thanh toán bằng querydr** (ý tưởng của bạn ngày 02/12): một tác vụ `@Scheduled` mỗi 5–10 phút quét các đơn PENDING quá 15 phút, gọi API truy vấn giao dịch của VNPay (`vnp_Command=querydr`, có ký giống lúc tạo link). VNPay báo đã thu tiền thì chuyển PAID và tạo enrollment, dùng chung logic với IPN. Còn lại thì chuyển FAILED. Cách này cứu được trường hợp IPN bị mất hẳn (server sập lâu, ngrok tắt quá thời gian VNPay gửi lại).
 - **Phương án dự phòng: chấm điểm từng phần cho câu nhiều đáp án** (ghi ngày 26/11, chỉ làm **nếu thầy yêu cầu**, khoảng 1 giờ). Hiện tại câu nhiều đáp án được chấm **đúng hết mới có điểm**, bằng cách so sánh nguyên chuỗi `"AC".equals("AC")`.
   - **Luật mới:** nếu **mọi đáp án đã chọn đều đúng**, câu đó được `số đáp án chọn / số đáp án đúng`; **chọn sai dù chỉ một đáp án thì câu đó 0 điểm**. Câu một đáp án vẫn như cũ (0 hoặc 1).
 

@@ -16,6 +16,7 @@ import LiveSessionsPage from './pages/LiveSessionsPage'
 import LessonPage from './pages/LessonPage'
 import LoginPage from './pages/LoginPage'
 import MyCoursesPage from './pages/MyCoursesPage'
+import PaymentResultPage from './pages/PaymentResultPage'
 import NotFoundPage from './pages/NotFoundPage'
 import QuestionBankPage from './pages/QuestionBankPage'
 import RegisterPage from './pages/RegisterPage'
@@ -44,6 +45,8 @@ function App() {
         {/* Chi hoc vien */}
         <Route element={<RequireRole roles={['STUDENT']} />}>
           <Route path="/my-courses" element={<MyCoursesPage />} />
+          {/* VNPay chuyen trinh duyet ve day sau khi thanh toan (vnp_ReturnUrl) */}
+          <Route path="/payment/result" element={<PaymentResultPage />} />
           <Route path="/courses/:courseId/exams/:examType" element={<ExamPage />} />
           <Route path="/courses/:courseId/exams/:examType/result" element={<ExamResultPage />} />
         </Route>
