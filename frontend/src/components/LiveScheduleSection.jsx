@@ -9,7 +9,8 @@ const MAX_UPCOMING = 5
 
 // Lich hoc truc tuyen tren trang khoa hoc (L1b). Chi hien cho hoc vien da dang ky va giang vien cua khoa
 // (API tra 403 cho nguoi khac). basePath: "/courses/22-mang-may-tinh"
-function LiveScheduleSection({ courseId, basePath, isOwner }) {
+// bare: nam trong tab cua trang hoc -> bo khung the (tab da la 1 khoi rieng, giong Udemy)
+function LiveScheduleSection({ courseId, basePath, isOwner, bare = false }) {
   const [sessions, setSessions] = useState(null)
   const [failed, setFailed] = useState(false)
 
@@ -53,7 +54,7 @@ function LiveScheduleSection({ courseId, basePath, isOwner }) {
     .slice(0, MAX_UPCOMING)
 
   return (
-    <section className={`mb-6 ${cardClass}`}>
+    <section className={bare ? '' : `mb-6 ${cardClass}`}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-bold">Lớp học trực tuyến</h2>
         {isOwner && (

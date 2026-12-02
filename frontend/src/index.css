@@ -1,8 +1,53 @@
 @import "tailwindcss";
 
+/* Giao dien SANG mac dinh (giong Coursera, Udemy), KHONG di theo che do toi cua he dieu hanh.
+   Mac dinh Tailwind: may de che do toi -> moi lop dark: tu bat -> trang web toi theo.
+   Doi "dark" sang dua vao class .dark tren the html: chua co gi them class nay -> luon sang.
+   Nut tren header (ThemeToggle) them/bo class .dark; index.html dat san truoc khi React chay (khong chop trang) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ===== Ngon ngu thiet ke (docs/DESIGN.md) =====
+   Mau dat ten theo Y NGHIA, khong theo ten mau: doi mau chu dao sau nay chi sua o day.
+   brand = teal: mau nuoc, gan voi linh vat con luon */
+@theme {
+  --font-sans: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Montserrat', 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+
+  --color-brand-50: var(--color-teal-50);
+  --color-brand-100: var(--color-teal-100);
+  --color-brand-200: var(--color-teal-200);
+  --color-brand-300: var(--color-teal-300);
+  --color-brand-400: var(--color-teal-400);
+  --color-brand-500: var(--color-teal-500);
+  --color-brand-600: var(--color-teal-600);
+  --color-brand-700: var(--color-teal-700);
+  --color-brand-800: var(--color-teal-800);
+  --color-brand-900: var(--color-teal-900);
+  --color-brand-950: var(--color-teal-950);
+}
+
+/* An thanh cuon nhung VAN cuon duoc (chuot, ban phim, vuot) - dung cho hang truot ngang */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @layer base {
   html {
-    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    font-family: var(--font-sans);
+    color-scheme: light;
+  }
+
+  /* Tieu de dung font Montserrat (ca tinh thuong hieu), noi dung dung Be Vietnam Pro */
+  h1, h2, h3 {
+    font-family: var(--font-display);
+  }
+
+  /* Bao trinh duyet dang o che do toi: thanh cuon, o chon ngay gio, checkbox... cung doi mau theo */
+  html.dark {
+    color-scheme: dark;
   }
 
   body {

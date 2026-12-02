@@ -91,7 +91,7 @@ function LessonMaterialsPanel({ courseId, lessonId, onCountChange }) {
       <ul className="mb-2 space-y-1">
         {materials.map((material) => (
           <li key={material.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="min-w-0 wrap-anywhere">📄 {material.title} <span className={mutedTextClass}>· {formatFileSize(material.sizeBytes)}</span></span>
+            <span className="min-w-0 wrap-anywhere">{material.title} <span className={mutedTextClass}>· {formatFileSize(material.sizeBytes)}</span></span>
             <span className="flex gap-2">
               <button className={`${secondaryButtonClass} ${small}`} type="button" onClick={() => handleOpen(material)}>Xem</button>
               <button className={`${dangerButtonClass} ${small}`} type="button" disabled={busyId === material.id}

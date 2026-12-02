@@ -13,8 +13,16 @@ public class LessonResponse {
     private final boolean preview;
     // Chi cho biet CO video hay khong (giang vien thay bai nao con thieu), khong lo link video
     private final boolean hasVideo;
+    // So file tai lieu dinh kem (chi la so dem, cong khai). Xem/tai file van can quyen day du
+    private final long materialCount;
 
+    // Bai vua tao: chua co tai lieu
     public LessonResponse(Lesson lesson) {
+        this(lesson, 0);
+    }
+
+    public LessonResponse(Lesson lesson, long materialCount) {
+        this.materialCount = materialCount;
         this.id = lesson.getId();
         this.courseId = lesson.getCourse().getId();
         this.title = lesson.getTitle();
@@ -22,6 +30,10 @@ public class LessonResponse {
         this.durationSeconds = lesson.getDurationSeconds();
         this.preview = lesson.isPreview();
         this.hasVideo = lesson.getVideoFileName() != null || lesson.getVideoUrl() != null;
+    }
+
+    public long getMaterialCount() {
+        return materialCount;
     }
 
     public boolean isHasVideo() {

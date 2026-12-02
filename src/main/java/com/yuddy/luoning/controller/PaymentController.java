@@ -1,6 +1,7 @@
 package com.yuddy.luoning.controller;
 
 import com.yuddy.luoning.dto.CreatePaymentResponse;
+import com.yuddy.luoning.dto.PageResponse;
 import com.yuddy.luoning.dto.PaymentResponse;
 import com.yuddy.luoning.security.CurrentUser;
 import com.yuddy.luoning.service.PaymentService;
@@ -37,6 +38,14 @@ public class PaymentController {
     public CreatePaymentResponse createPayment(@PathVariable Long courseId, HttpServletRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         return paymentService.createPayment(courseId, CurrentUser.id(jwt), clientIp(request));
+    }
+
+    // Lich su thanh toan cua chinh minh: GET /api/payments/me?page=0&size=20
+    // (khai bao TRUOC /{paymentId} cho de doc; Spring van uu tien duong dan co dinh "me" hon bien)
+    @GetMapping("/api/payments/me")
+    public PageResponse<PaymentResponse> getMyPayments(@RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size, @AuthenticationPrincipal Jwt jwt) {
+        return paymentService.getMyPayments(CurrentUser.id(jwt), page, size);
     }
 
     // Trang ket qua hoi trang thai don (PENDING / PAID / FAILED)

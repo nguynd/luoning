@@ -15,6 +15,18 @@ public interface LessonMaterialRepository extends JpaRepository<LessonMaterial, 
 
     long countByLessonId(Long lessonId);
 
+    // So tai lieu cua TUNG bai trong khoa: 1 truy van GROUP BY thay vi N lan countByLessonId (N+1).
+    // Bai khong co tai lieu -> khong co dong nao (mac dinh 0 o phia Java)
+    @Query("select m.lesson.id as lessonId, count(m) as total from LessonMaterial m "
+            + "where m.lesson.course.id = :courseId group by m.lesson.id")
+    List<MaterialCountView> countByCourseIdGroupByLesson(@Param("courseId") Long courseId);
+
+    interface MaterialCountView {
+        Long getLessonId();
+
+        long getTotal();
+    }
+
     // Tai lieu phai thuoc dung bai tren URL (khong doan id tai lieu cua bai khac)
     Optional<LessonMaterial> findByIdAndLessonId(Long id, Long lessonId);
 

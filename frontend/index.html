@@ -2,9 +2,22 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
+    <!-- Favicon linh vat con luon: SVG cho trinh duyet hien dai, PNG du phong (Safari cu khong nhan SVG),
+         icon 180px nen trang khi "Them vao man hinh chinh" tren iPhone -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Luoning</title>
+    <!-- Dat che do sang/toi TRUOC khi React chay: neu doi React moi dat, trang chop trang roi moi toi.
+         try/catch: trinh duyet chan localStorage thi van mo trang binh thuong (giao dien sang) -->
+    <script>
+      try {
+        if (localStorage.getItem('theme') === 'dark') {
+          document.documentElement.classList.add('dark')
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

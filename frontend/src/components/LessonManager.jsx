@@ -226,7 +226,7 @@ function LessonManager({ courseId, onLessonsChange }) {
                     aria-expanded={materialsOpenId === lesson.id}
                     onClick={() => setMaterialsOpenId(materialsOpenId === lesson.id ? null : lesson.id)}
                   >
-                    📄 Tài liệu{materialCounts[lesson.id] !== undefined && ` (${materialCounts[lesson.id]})`}
+                    Tài liệu{materialCounts[lesson.id] !== undefined && ` (${materialCounts[lesson.id]})`}
                   </button>
                   <button className={`${dangerButtonClass} ${smallButton}`} type="button" disabled={busy} onClick={() => handleDelete(lesson)}>
                     Xóa

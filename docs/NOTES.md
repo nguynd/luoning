@@ -47,6 +47,12 @@ Cập nhật lần cuối: 19/11/2026.
   - **Quy tắc:** đừng trộn entity đã tải với `@Modifying` delete trên cùng các dòng đó. Nếu bắt buộc phải trộn thì dùng `@Modifying(clearAutomatically = true)`.
 - **Tài liệu PDF (M1):** kiểm tra 5 byte đầu tiên là `%PDF-` (magic bytes), không tin đuôi file. Tối đa 20 MB một file và 10 file một bài. File lưu với tên UUID; tên gốc lưu trong DB và trả về qua `Content-Disposition: inline; filename*=UTF-8''...`, để giữ dấu tiếng Việt và cho trình duyệt **mở xem** thay vì bắt tải về. Quyền tải giống quyền xem bài, riêng bài xem thử thì khách **không** được tải tài liệu. Xóa bài hoặc xóa khóa thì xóa cả tài liệu và file (sau commit).
 
+- **Khóa tiêu biểu cho trang chủ (H1, ngày 02/12):** `GET /api/courses/featured?type=top-rated|popular|newest&limit=` (công khai, `limit` kẹp trong khoảng 1–20).
+  - **Hai bước:** (1) một câu `GROUP BY` **chỉ lấy id** đã xếp hạng; (2) `findByIdIn` có `@EntityGraph("instructor")` nạp khóa học kèm giảng viên, rồi **sắp lại đúng thứ tự** của bước 1, vì `IN (...)` không giữ thứ tự. Lý do tách: nếu `GROUP BY` mà còn `JOIN FETCH` giảng viên thì phải gom theo cả các cột của giảng viên, rất dễ lỗi. Tổng cộng vẫn chỉ vài câu SQL cho cả hàng (cộng thêm `loadStats`).
+  - **Đánh giá cao:** chỉ xếp các khóa có **từ 3 đánh giá trở lên** (`app.featured.min-reviews`, cấu hình được), xếp theo điểm trung bình, rồi số lượt đánh giá, rồi khóa mới hơn. Một khóa có 1 đánh giá 5 sao không được vượt khóa có 40 đánh giá 4,8 sao. **Phổ biến:** theo số enrollment. **Mới:** theo id giảm dần.
+  - `Pageable` trong phương thức trả `List` chỉ dùng để **giới hạn số dòng** (LIMIT), không tạo câu đếm tổng.
+  - Test thứ tự bằng cách chạy riêng với `--app.featured.min-reviews=1`: điểm 5,0 đứng đầu, rồi 4,0 với 2 đánh giá đứng trên 4,0 với 1 đánh giá.
+
 ### 1.3. Transaction
 - **Propagation mặc định là `REQUIRED`:** method gọi method thì chạy **chung một transaction**, lỗi ở đâu cũng rollback cả hai.
 - **`@Transactional` không có tác dụng khi:**
@@ -95,6 +101,7 @@ Cập nhật lần cuối: 19/11/2026.
 - **Test thanh toán thật từ đầu đến cuối (02/12, 14:54):** học viên `hv-test32b` mua khóa «CI/CD với GitHub Actions» (349.000 ₫) bằng thẻ NCB test. VNPay thật gọi IPN (`User-Agent: VNPAY GATEWAY/2.0`, IP `58.187.148.92`) qua ngrok về 8080, với `vnp_ResponseCode=00`, `vnp_TransactionStatus=00`, `vnp_TransactionNo=15756553`. Backend trả `{"RspCode":"00","Message":"Confirm Success"}`, tạo enrollment với `pricePaid = 349000`, và xem tiến độ khóa đó trả 200.
   - **Trường hợp hủy (15:01):** khóa «MongoDB và cơ sở dữ liệu NoSQL» (299.000 ₫), khách bấm hủy trên VNPay. IPN thật về với `vnp_ResponseCode=24`, `vnp_TransactionStatus=02`. Backend trả `00`, chuyển đơn sang FAILED, và **không** tạo enrollment (xem tiến độ trả 403).
   - **Xem lịch sử request đi qua ngrok:** mở `http://127.0.0.1:4040` (trang theo dõi của ngrok), hoặc gọi API `http://127.0.0.1:4040/api/requests/http`. Ở đó xem được đầy đủ tham số VNPay gửi và nội dung server trả về, tiện để đối soát khi có khiếu nại.
+- **Lịch sử thanh toán và đơn treo (V4):** API `GET /api/payments/me` và trang `/my-payments` (header có link "Lịch sử thanh toán"). Đơn PENDING quá 15 phút (link VNPay đã hết hạn) được trả kèm **`expired: true` tính lúc đọc**, thay vì thêm trạng thái `EXPIRED` vào enum, để khỏi phải sửa CHECK constraint bằng tay (bẫy `courses_status_check`). Đơn thất bại hoặc hết hạn thì có link "Mua lại", tức **tạo đơn mới**, không dùng lại đơn cũ, vì `vnp_TxnRef` và thời hạn đã gắn với đơn cũ. Trang kết quả gặp đơn hết hạn thì thôi không hỏi lại server nữa.
 - Mỗi lần test, nhớ bật cả backend lẫn `ngrok http --domain=sprig-sulfate-karaoke.ngrok-free.dev 8080` (bản ngrok 3.3.1 cài qua winget dùng `--domain`, không có `--url`).
 
 ### 1.5. Bài thi
@@ -187,6 +194,25 @@ Cập nhật lần cuối: 19/11/2026.
 - **Cấu hình đề thi có thể "hỏng" sau khi lưu:** giảng viên xóa bớt câu hỏi thì cấu hình cũ cần nhiều câu hơn số ngân hàng còn lại, và học viên bấm "Bắt đầu" sẽ gặp 409. Trang đề thi so sánh cấu hình đã lưu với số câu khả dụng và cảnh báo trước.
 - **Ô `datetime-local` không có múi giờ:** giá trị kiểu `"2026-11-25T20:00"` được hiểu là **giờ địa phương**. Khi gửi lên server thì dùng `new Date(value).toISOString()` để đổi sang UTC. Khi điền ngược vào ô thì **không dùng `toISOString().slice(0, 16)`**, vì cách đó ra giờ UTC và ô sẽ lệch 7 tiếng. Phải tự ghép chuỗi từ `getHours()` và các hàm tương tự (`toLocalInputValue`).
 - **API trả 403 chưa chắc đã chặn đúng người:** `GET /live/sessions` cho cả học viên đã đăng ký gọi, nên trang quản lý buổi học phải tự kiểm tra `course.instructorId === user.id`. Khác với trang câu hỏi và đề thi, nơi API đã trả 403 cho mọi người không phải chủ khóa.
+
+- **Chế độ sáng/tối (ngày 02/12):** mặc định, Tailwind bật các lớp `dark:` theo **cài đặt của hệ điều hành** (`prefers-color-scheme`), nên máy để chế độ tối thì trang tối theo, và máy hội đồng có thể thấy giao diện khác máy bạn. Đã đổi sang **bật theo class** bằng `@custom-variant dark (&:where(.dark, .dark *))`, mặc định là **sáng** giống Coursera và Udemy. Nút 🌙/☀️ trên header thêm hoặc bỏ class `.dark` trên thẻ `<html>`, và lưu lựa chọn vào `localStorage`.
+  - **Chống nháy màu:** một đoạn script nhỏ trong `index.html` đặt class `.dark` **trước khi React chạy**; nếu đợi React mới đặt thì trang chớp trắng rồi mới tối.
+  - `color-scheme: dark` giúp thanh cuộn, ô chọn ngày giờ và checkbox của trình duyệt đổi màu theo.
+
+- **Cài hoặc gỡ gói npm trong lúc `npm run dev` đang chạy** (lỗi ngày 02/12, khi đổi từ lucide-react sang Font Awesome): Vite đóng gói sẵn thư viện vào `node_modules/.vite/deps` và không tự dọn gói cũ, nên trang báo `Failed to resolve import`, `504 Outdated Optimize Dep`, hoặc trắng trang, trong khi `npm run build` vẫn sạch. **Cách sửa:** dừng dev server rồi chạy `npm run dev -- --force` (xóa bộ nhớ đệm và đóng gói lại), sau đó bấm Ctrl+F5. Tốt nhất là **dừng dev server trước khi cài hoặc gỡ gói**.
+
+- **Trang chủ mới (H2, ngày 03/12):** `/` là trang giới thiệu (phần đầu trang có ô tìm kiếm và linh vật, hàng "Tiếp tục học" cho học viên, các hàng khóa tiêu biểu trượt ngang; hàng rỗng thì ẩn). Danh sách đầy đủ chuyển sang **`/courses`**; mặc định của "quay lại danh sách" cũng đổi thành `/courses`.
+  - **`CourseCarousel` không dùng thư viện:** `overflow-x-auto` cùng **`snap-x snap-mandatory`** (cuộn hay vuốt đều dừng đúng mép một thẻ). Nút ‹ › cuộn khoảng 90% khung (`scrollBy` có `behavior: 'smooth'`) và **tự ẩn khi đã tới đầu hoặc cuối**, tính theo `scrollLeft`, `clientWidth`, `scrollWidth`, có trừ 1px vì trình duyệt làm tròn số lẻ. `ResizeObserver` tính lại khi đổi cỡ cửa sổ. Thanh cuộn ẩn bằng `@utility no-scrollbar` tự khai báo, vì Tailwind 4 không có sẵn, nhưng **vẫn cuộn được** bằng chuột, bàn phím và vuốt.
+  - Thẻ khóa học dùng chung: `CourseSummaryCard` (cho trang danh sách và các hàng trượt).
+  - **Các hàng khám phá bỏ những khóa học viên đã đăng ký** (quyết định ngày 03/12), vì các khóa đó đã có ở hàng "Khóa học của bạn". Trang `/courses` thì **vẫn hiện**, nhưng thay dòng giá bằng nhãn **"✓ Đã đăng ký"**, để khỏi tưởng phải trả tiền lần nữa. Danh sách khóa đã đăng ký lấy qua hook dùng chung `useMyEnrollments`: dữ liệu gắn với `userId`, nên đổi tài khoản thì không bị dùng nhầm dữ liệu cũ. Lọc ngay trên trình duyệt bằng danh sách enrollment đã tải sẵn, xin dư 20 khóa rồi cắt còn 12. Chỉ vẽ các hàng khi đã biết **ai đang xem** và **danh sách đã đăng ký**, để thẻ không hiện ra rồi biến mất.
+
+- **Cập nhật cùng ngày 03/12:** bạn thấy mỗi lĩnh vực một màu **quá sặc sỡ**, nên toàn bộ (ảnh bìa dự phòng, menu Khám phá, nút lọc) chuyển về **một màu thương hiệu** (teal của logo). Lĩnh vực vẫn phân biệt được nhờ **icon** (`categoryIcon` trong `utils/categories.js`). Bẫy Tailwind ghi bên dưới vẫn đáng nhớ.
+- **Ảnh bìa dự phòng theo lĩnh vực (H3a, ngày 03/12):** khóa chưa có ảnh bìa hiện **màu chuyển và icon riêng của lĩnh vực** (`utils/categories.js`), thay cho chữ viết tắt trên cùng một màu. ⚠️ **Bẫy Tailwind:** Tailwind chỉ tạo CSS cho những class nó **đọc thấy nguyên văn** trong code, nên bảng màu phải viết đầy đủ `'from-indigo-500 to-indigo-800'`. Ghép chuỗi `` `from-${color}-500` `` thì class không có CSS, và ảnh bìa trắng trơn.
+  - Nhãn "Sắp ra mắt" chuyển thành **huy hiệu ở góc ảnh bìa** (prop `badge` của `CourseCard`). Dòng số bài và thời lượng có icon.
+  - **Các thẻ trong hàng trượt cao đều nhau:** ô bọc thẻ là `flex` cộng `[&>*]:flex-1`, nên thẻ bên trong kéo cao bằng ô.
+  - Tổng thời lượng dưới 1 phút hiện **"dưới 1 phút"**, không làm tròn thành "0 phút".
+- **Nút "Khám phá" trên header (ngày 03/12, thay cho các ô lĩnh vực cuối trang chủ, theo kiểu Udemy):** `ExploreMenu` mở khi **rê chuột vào** hoặc khi **bấm** (cho bàn phím và màn hình cảm ứng); đóng khi rời chuột, nhấn Esc, bấm ra ngoài, hoặc chọn một mục. Bảng xổ xuống dùng **`pt-2` thay vì `mt-2`**, để khoảng trống giữa nút và bảng **vẫn thuộc vùng rê chuột**; dùng `mt-2` thì chuột đi qua khe hở là menu tự đóng. Chỉ đăng ký listener `mousedown`/`keydown` trên `document` khi menu đang mở. Có `aria-expanded` và `aria-haspopup`.
+- **H3b (ngày 03/12):** ô "Khám phá theo lĩnh vực" trên trang chủ (danh sách lấy từ API lĩnh vực, bấm vào sang `/courses?category=...`); trang `/courses` dùng khung 4 cột, nút lọc lĩnh vực có icon và **xuống dòng** (`flex-wrap`) thay vì cuộn ngang; thêm **chân trang** có dòng ghi nguồn Font Awesome (CC BY 4.0). Toàn bộ ứng dụng được bọc trong `flex min-h-screen flex-col`, phần giữa `flex-1`, để trang ngắn thì chân trang vẫn nằm sát đáy. Lint báo `new Date()` trong lúc render là **không thuần** (react purity), nên năm được tính một lần khi nạp file.
 
 ### 1.8. Tiến độ học
 - **Một dòng `lesson_progress` cho mỗi cặp (enrollment, bài).**
@@ -928,6 +954,74 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Bạn trả lời: VNPay xếp IPN lỗi vào hàng đợi và gọi lại định kỳ; hệ thống chỉ tự hồi phục nếu dùng **tên miền cố định**, vì nếu bật lại ngrok mà ra địa chỉ ngẫu nhiên mới thì VNPay không gọi tới được. Chủ động: dùng API **querydr** (truy vấn giao dịch) của VNPay, chạy tác vụ định kỳ mỗi 5–10 phút quét các đơn PENDING quá hạn, nếu VNPay báo đã thu tiền thì tự chuyển PAID và mở khóa học.
 - Đáp án: đúng và rất đầy đủ, đặc biệt ý về tên miền cố định, đúng là lý do đã chọn cách đó ở V0. querydr cộng `@Scheduled` (giống cách tự đóng buổi live) là **cơ chế đối soát** mà hệ thống thanh toán thật đều có. Lịch gọi lại cụ thể là chính sách của VNPay, cần xem tài liệu và không nên ghi con số chắc chắn vào báo cáo. Đã ghi querydr vào hướng phát triển. ✅
 
+**154. Vì sao "Mua lại" phải tạo đơn mới, không dùng lại đơn FAILED rồi đổi về PENDING?**
+- Bạn trả lời: dùng lại mã đơn cũ (`vnp_TxnRef`) phá vỡ tính nhất quán dữ liệu và xung đột với cổng thanh toán.
+- Đáp án: đúng. Cụ thể có ba lý do:
+  - (1) Phía VNPay, mã giao dịch đó **đã gắn với một giao dịch đã kết thúc**, nên gửi lại cùng mã sẽ bị coi là trùng.
+  - (2) Một IPN **đến muộn** của lần thử cũ có thể khớp nhầm vào lần thử mới.
+  - (3) **Mất lịch sử**: lần thất bại bị ghi đè, nên khi khách khiếu nại "tôi bị trừ tiền ở lần đầu" thì không còn bản ghi để đối soát.
+  - Nguyên tắc chung: mỗi lần thử thanh toán là **một bản ghi bất biến**; chỉ thêm mới, không sửa lùi trạng thái. ✅
+
+**155. Cờ `expired` tính lúc đọc, hay `@Scheduled` định kỳ chuyển trạng thái?**
+- Bạn trả lời: với khóa học online (hàng số, không giới hạn tồn kho, không phải nhả hàng), tính lúc đọc tốt hơn vì đơn giản, chính xác ngay lập tức, không tốn tài nguyên DB. Với thương mại điện tử có hàng thật (phải hoàn lại số lượng tồn kho, nhả vé đang giữ chỗ, hoàn voucher) thì bắt buộc dùng `@Scheduled`.
+- Đáp án: đúng, và ý **"có tác dụng phụ phải thực hiện khi hết hạn"** chính là tiêu chí quyết định. Thêm một nhược điểm của cách tính lúc đọc: trạng thái không nằm trong DB nên **khó truy vấn bằng SQL** (ví dụ đếm số đơn hết hạn trong tháng để thống kê, hay lọc theo trạng thái có dùng index); muốn làm vậy thì phải lặp lại điều kiện thời gian trong câu truy vấn. Còn `@Scheduled` thì có **độ trễ** bằng chu kỳ quét, và tốn công quét cả lúc không có đơn nào hết hạn. ✅
+
+**156. Vì sao không xếp "đánh giá cao" chỉ theo điểm trung bình?**
+- Bạn trả lời: nếu vậy, một khóa có 1 đánh giá 5 sao sẽ đứng trước một khóa có 100 đánh giá 4,5 sao.
+- Đáp án: đúng, ví dụ rất rõ. Gốc của vấn đề là **mẫu nhỏ thì điểm trung bình không đáng tin**: một học viên dễ tính là đủ cho 5,0. Dự án dùng ngưỡng tối thiểu (≥ 3 đánh giá) rồi mới xếp theo điểm và số lượt. Cách tinh vi hơn mà các trang lớn dùng là **trung bình Bayes** (cộng thêm vài đánh giá "ảo" bằng điểm trung bình chung toàn hệ thống, nên khóa ít đánh giá bị kéo về mức chung). Có thể nhắc trong hướng phát triển. ✅
+
+**157. Vì sao `WHERE id IN (11, 22, 48)` không đảm bảo thứ tự? Quên sắp lại thì sao?**
+- Bạn trả lời: không có `ORDER BY` thì DB được quyền trả các dòng theo bất kỳ thứ tự nào mà bộ tối ưu truy vấn thấy nhanh nhất lúc thực thi.
+- Đáp án: đúng, chuẩn SQL nói đúng như vậy. Hậu quả thực tế: PostgreSQL thường trả theo thứ tự lưu trên đĩa hoặc theo index (hay gặp nhất là **id tăng dần**), nên hàng "Đánh giá cao nhất" vẫn có **đúng các khóa** nhưng **lộn thứ tự**: khóa điểm cao nhất có thể nằm cuối. Tệ hơn, thứ tự có thể **đổi giữa các lần tải**, khi dữ liệu thay đổi hay bộ tối ưu chọn cách chạy khác, nên lỗi lúc có lúc không, rất khó bắt. Vì vậy phải sắp lại trong Java theo danh sách id của bước 1. ✅
+
+**158. Vì sao nút › của carousel phải tính lại khi đổi cỡ cửa sổ (`ResizeObserver`), không chỉ khi cuộn?**
+- Bạn trả lời: sự kiện `scroll` chỉ chạy khi người dùng tự cuộn hoặc code gọi lệnh cuộn. Phóng to hay thu nhỏ cửa sổ làm `clientWidth` đổi, nhưng không phát ra `scroll` (trừ khi đang ở sát mép phải và khung bị ép lại).
+- Đáp án: đúng. Tình huống cụ thể: phóng to cửa sổ đủ rộng để thấy hết các thẻ, nhưng nút › **vẫn còn**, bấm vào thì không có gì xảy ra. Ngược lại, thu nhỏ cửa sổ thì có thêm thẻ bị khuất, nhưng nút › **không hiện ra**. `ResizeObserver` theo dõi chính khung chứa các thẻ, nên bắt được cả trường hợp khung đổi cỡ do bố cục thay đổi, không chỉ do kéo cửa sổ. ✅
+
+**159. Vì sao nút ‹ › chỉ cuộn khoảng 90% khung, không cuộn đúng 100%?**
+- Bạn trả lời: cuộn 80–90% giữ lại một phần thẻ cuối của "trang" trước sang trang sau (hiệu ứng gối đầu); cuộn đúng 100% thì bất tiện về trải nghiệm.
+- Đáp án: đúng, nhưng nên nói cụ thể "bất tiện" là gì. (1) **Mất mạch:** sau khi cuộn, người dùng không còn thấy gì quen thuộc để biết mình vừa đi tới đâu. (2) **Bỏ sót thẻ:** thẻ đang **lộ một nửa** ở mép phải sẽ bị cuộn **qua luôn**, chưa lần nào hiện đầy đủ. Cuộn 90% thì thẻ đó trở thành thẻ đầu tiên của lượt sau. Kết hợp với scroll-snap, khung luôn dừng đúng mép một thẻ. ✅
+
+**160. Muốn có tài liệu chung cho cả khóa (không thuộc bài nào) thì sửa mô hình dữ liệu thế nào?**
+- Bạn trả lời: quy định `lesson_id = 0` là tài liệu chung của khóa.
+- Đáp án: chưa ổn ❌. (1) **Khóa ngoại chặn ngay**: không có bài nào id = 0, nên lệnh INSERT bị từ chối. (2) **Không biết thuộc khóa nào**: mọi khóa đều dùng chung giá trị 0. (3) Đây là **giá trị ma thuật** (magic value); trong SQL, ý "không có" phải là **NULL**. Cách đúng: **A.** thêm cột `course_id` (luôn có) và cho `lesson_id` được phép NULL, NULL nghĩa là tài liệu chung. **B.** tạo bảng riêng `course_materials` (n-1 với `courses`). Đồ án nên chọn A.
+
+**161. Xóa bài thì tài liệu PDF được xử lý ra sao (DB + ổ đĩa)? Vì sao không chỉ dựa vào cascade của DB?**
+- Bạn trả lời: chưa rõ.
+- Đáp án: `deleteLesson` làm theo thứ tự: (1) `findFileNamesByLessonId` **chỉ lấy tên file**, không tải entity (tránh lỗi TransientPropertyValueException). (2) `deleteAfterCommit` **hẹn** xóa file trên đĩa sau khi transaction commit. (3) `deleteByLessonId` xóa các dòng, rồi xóa bài. Cascade chỉ xóa **dòng trong DB**, không biết gì về file, nên file sẽ thành "mồ côi". Xóa file phải **đợi sau commit**: nếu xóa ngay mà transaction rollback thì DB vẫn còn dòng nhưng file đã mất (bấm "Xem" ra 404). Xóa sau commit thì trường hợp xấu nhất chỉ là sót file, không bao giờ mất dữ liệu.
+
+**162. Vì sao `materialCount` trả công khai, còn danh sách tên file thì phải có quyền mới xem? Lộ số đếm có hại không?**
+- Bạn nhờ trả lời.
+- Đáp án: một **con số** gần như không lộ gì, lại có ích cho người đang cân nhắc mua ("bài này có tài liệu"). **Tên file** có thể lộ nội dung khóa học hoặc thông tin nội bộ (ví dụ "Đáp án đề cuối kỳ.pdf"), còn **nội dung file** là giá trị người học trả tiền để có. Nguyên tắc: **tối thiểu hóa dữ liệu**, chỉ trả những gì người xem cần và được phép. Lưu ý: frontend có **ẩn** dòng tài liệu với khách, nhưng đó chỉ là giao diện. **Bảo mật thật nằm ở backend**: API danh sách và tải file đều gọi `requireFullAccess`, ai gọi thẳng API mà chưa đăng ký vẫn nhận 401/403.
+
+**163. Trong `LessonMaterialsDropdown`, vì sao mọi `useState` phải đặt TRƯỚC `if (!count || !canOpen) return null`?**
+- Bạn nhờ trả lời.
+- Đáp án: React **không nhận biết state theo tên biến mà theo thứ tự gọi hook** trong mỗi lần render (hook thứ 1, thứ 2, thứ 3…). Nếu `return null` đứng trước, số hook mỗi lần render sẽ **thay đổi theo điều kiện**. Tình huống cụ thể: khách xem trang khóa học (`canOpen = false`, gọi 0 hook), rồi **đăng nhập mà không tải lại trang**. `canOpen` thành `true`, cùng component đó gọi 3 hook, React báo lỗi *"Rendered more hooks than during the previous render"* và trang trắng. Đây là **quy tắc của hook**: chỉ gọi ở đầu component, không đặt trong if, vòng lặp, hay sau một `return` có điều kiện. Lint (`rules-of-hooks`) bắt được lỗi này.
+
+**164. Tìm hỏi đáp bằng `like '%' + từ khóa + '%'`. Gõ `'; DROP TABLE users; --` thì có bị SQL injection không?**
+- Bạn trả lời: nếu cộng chuỗi thô rồi `Statement.executeQuery()`, dấu `'` sẽ phá chuỗi gốc và chạy được `DROP TABLE` (nếu driver cho chạy nhiều lệnh).
+- Đáp án: đúng về cơ chế, nhưng **code của dự án KHÔNG bị** (một nửa ✅). `@Query("... like :pattern")` + `@Param` được Hibernate chuyển thành **PreparedStatement** (`like ?`): câu SQL được biên dịch trước, giá trị gửi **riêng** dưới dạng **dữ liệu**, nên chuỗi trên chỉ là ký tự để so khớp (kết quả: không tìm thấy gì). Ký tự đặc biệt còn tác dụng duy nhất là `%` và `_` (đại diện của LIKE): chỉ làm kết quả rộng hơn, không nguy hiểm. Khi bảo vệ cần nói đủ hai ý: "cộng chuỗi thì bị, dự án dùng parameter binding nên an toàn".
+
+**165. Xóa bài thì câu hỏi của bài đó chuyển thành câu hỏi chung (`lesson_id = NULL`), không xóa theo. Vì sao? Khi nào nên xóa?**
+- Bạn trả lời: bảo toàn tri thức cộng đồng, tôn trọng công sức người viết, giữ nguyên đường dẫn cũ. Nên xóa khi bài bị xóa vì nội dung sai lệch nghiêm trọng hoặc lỗi thời, hay câu hỏi chỉ về kỹ thuật riêng của video/file đó.
+- Đáp án: đúng ✅. Không cần code riêng cho các trường hợp nên xóa: giảng viên **xóa từng câu hỏi bằng tay** (Q1b). Mặc định là giữ, việc dọn để người hiểu nội dung quyết định.
+
+**166. Học viên chưa đăng ký mở câu hỏi của khóa khác nhận 403 chứ không phải 404 (kiểm tra thành viên TRƯỚC, tìm câu hỏi SAU). Tác dụng?**
+- Bạn trả lời: nguyên tắc chống rò rỉ thông tin (enumeration attack), chặn dò quét dữ liệu, tiết kiệm truy vấn DB.
+- Đáp án: đúng ✅. Nếu tìm câu hỏi trước, người ngoài gọi lần lượt `/qna/1`, `/qna/2`… sẽ thấy câu nào **404 (không có)** và câu nào **403 (có nhưng bị chặn)**, tức dò được số câu hỏi trong hệ thống. Kiểm tra thành viên trước thì người ngoài **luôn nhận 403**, không biết thêm gì.
+
+**167. `save` câu trả lời và `addAnswerCount` (UPDATE hàng loạt): nếu một trong hai lỗi, `answerCount` có lệch không?**
+- Bạn trả lời: có `@Transactional` nên không lệch.
+- Đáp án: đúng ✅. Cả hai chạy trong **cùng một transaction, cùng một kết nối**; ngoại lệ thì **cả hai rollback**, kể cả câu UPDATE hàng loạt. Hai cái bẫy làm mất tính năng này: (1) Spring mặc định **chỉ rollback với RuntimeException**; checked exception (vd `IOException`) vẫn commit, trừ khi khai báo `rollbackFor` (`ApiException` của dự án là RuntimeException nên an toàn). (2) `try/catch` rồi **nuốt** ngoại lệ ngay trong method thì Spring không biết có lỗi và vẫn commit, lúc đó số đếm lệch thật.
+
+**168. Danh sách hỏi đáp tải lại theo `listKey = courseId|lessonId|keyword|reloadToken`. Vì sao cần `reloadToken`?**
+- Bạn trả lời: sau khi đặt câu hỏi rồi "Quay lại", các bộ lọc không đổi nên effect không chạy lại; `reloadToken` tăng 1 để ép `listKey` đổi, buộc tải lại. Bỏ đi thì người dùng không thấy câu mình vừa đăng, tưởng lỗi và gửi lại nhiều lần.
+- Đáp án: đúng ✅. Cụ thể hơn: không phải "React tưởng" mà là **mảng phụ thuộc của `useEffect` không đổi** nên effect không chạy. `reloadToken` là cách "báo dữ liệu trên server đã đổi" cho một effect chỉ biết nhìn tham số. Hậu quả bạn nêu (gửi trùng câu hỏi) chính là lý do phải làm.
+
+**169. Ô tìm kiếm dùng 2 state (`draft` đang gõ, `keyword` đã bấm tìm). Gọi API mỗi ký tự gõ thì sao? Kỹ thuật nào vừa "tìm khi gõ" vừa nhẹ server?**
+- Bạn trả lời: quá tải server bởi truy vấn rác, giao diện giật, và **request cũ về sau đè kết quả mới**. Kỹ thuật chuẩn: **debounce** 300–500 ms + **AbortController** hủy request cũ.
+- Đáp án: đúng ✅. Ý "request cũ về sau đè kết quả mới" (**race condition**) có trong code thật: đổi bộ lọc khi request trước chưa về thì kết quả cũ ghi đè, màn hình kẹt "Đang tải...". Đã sửa bằng **cờ `ignore` trong cleanup của `useEffect`**: effect cũ bị dọn thì kết quả của nó bị bỏ qua. AbortController còn tốt hơn một chút (hủy hẳn request, đỡ tốn băng thông), còn cờ `ignore` là cách đơn giản React khuyến nghị và đủ đúng.
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)
@@ -1102,6 +1196,15 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 **Tiến độ học**
 - Chống gian lận tiến độ hoàn toàn phía server (DRM, kiểm tra luồng video thật).
 - Cộng dồn phần lẻ thời gian khi client gửi tiến độ dày.
+
+**Giao diện**
+- **Giao diện điện thoại:** hiện chỉ đảm bảo "không vỡ" (bạn quyết định ngày 03/12 là chưa làm riêng). Hướng phát triển: menu thu gọn trên header, bố cục riêng cho màn hình nhỏ ở trang học, phòng học trực tuyến và bài thi.
+- **Xếp hạng bằng trung bình Bayes** cho hàng "Được đánh giá cao nhất" (câu 156).
+- **Hàng "Phù hợp với bạn" (gợi ý cá nhân hóa)**, ý tưởng ngày 03/12. Có thể làm theo từng mức:
+  - (1) **Theo lĩnh vực:** lấy các khóa cùng lĩnh vực với khóa học viên đã đăng ký hoặc đánh giá cao, bỏ những khóa đã có.
+  - (2) **Lọc cộng tác** ("học viên học khóa A cũng học khóa B"): đếm các cặp khóa cùng xuất hiện trong enrollment.
+  - (3) **Theo nội dung** bằng embedding mô tả khóa học, hoặc dùng mô hình AI.
+  - Khách chưa đăng nhập, hoặc học viên chưa có dữ liệu, thì quay về hàng "Phổ biến nhất" (bài toán khởi đầu lạnh, cold start).
 
 **Hạ tầng**
 - **Flyway** để quản lý thay đổi schema (thay cho `ddl-auto: update`).

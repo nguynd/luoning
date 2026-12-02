@@ -44,7 +44,7 @@ function PaymentResultPage() {
         setPayment(response.data)
         count += 1
         setPolls(count)
-        if (response.data.status === 'PENDING' && count < MAX_POLLS) {
+        if (response.data.status === 'PENDING' && !response.data.expired && count < MAX_POLLS) {
           timer = setTimeout(check, POLL_MS)
         }
       } catch (err) {
@@ -71,7 +71,8 @@ function PaymentResultPage() {
   }
 
   const coursePath = courseUrl(payment.courseId, payment.courseTitle)
-  const stillWaiting = payment.status === 'PENDING' && polls < MAX_POLLS
+  // Link VNPay da het han ma van PENDING: khach khong the thanh toan nua -> khong hien "dang cho"
+  const stillWaiting = payment.status === 'PENDING' && !payment.expired && polls < MAX_POLLS
 
   return (
     <main className="mx-auto max-w-xl px-4 py-8">
@@ -95,7 +96,9 @@ function PaymentResultPage() {
         {payment.status === 'PENDING' && (
           <>
             <p className="text-5xl">⏳</p>
-            <h1 className="mt-2 text-2xl font-bold">{stillWaiting ? 'Đang chờ VNPay xác nhận...' : 'Chưa nhận được xác nhận'}</h1>
+            <h1 className="mt-2 text-2xl font-bold">
+              {stillWaiting ? 'Đang chờ VNPay xác nhận...' : payment.expired ? 'Giao dịch đã hết hạn' : 'Chưa nhận được xác nhận'}
+            </h1>
             <p className={`mt-2 ${mutedTextClass}`}>
               {stillWaiting
                 ? 'Thường chỉ mất vài giây, vui lòng không đóng trang.'

@@ -31,7 +31,7 @@ function MyCoursesPage() {
       {enrollments?.length === 0 && (
         <div className={`${cardClass} text-center`}>
           <p className={`mb-4 ${mutedTextClass}`}>Bạn chưa đăng ký khóa học nào.</p>
-          <Link className={`inline-block ${primaryButtonClass}`} to="/">Khám phá khóa học</Link>
+          <Link className={`inline-block ${primaryButtonClass}`} to="/courses">Khám phá khóa học</Link>
         </div>
       )}
 

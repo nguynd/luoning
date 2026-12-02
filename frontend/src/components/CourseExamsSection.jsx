@@ -6,7 +6,9 @@ import { EXAM_TITLES, formatScore } from '../utils/exam'
 
 // Khung "Bai kiem tra" tren trang khoa hoc (F4a), chi hoc vien da dang ky.
 // Chi DOC tong quan (GET): bam nut moi sang trang lam bai, dong ho chi chay khi bam "Bat dau" o do
-function CourseExamsSection({ courseId, basePath }) {
+// emptyText: dung trong tab o trang hoc -> rong thi bao 1 dong thay vi an mat (tab trong tron)
+// bare: nam trong tab cua trang hoc -> bo khung the (tab da la 1 khoi rieng, giong Udemy)
+function CourseExamsSection({ courseId, basePath, emptyText, bare = false }) {
   const [exams, setExams] = useState(null)
 
   useEffect(() => {
@@ -18,20 +20,23 @@ function CourseExamsSection({ courseId, basePath }) {
   // Khoa chua cau hinh de nao (0 cau) va hoc vien chua thi lan nao -> khong hien gi
   const visible = (exams || []).filter((exam) => exam.totalQuestions > 0 || exam.attemptCount > 0)
   if (visible.length === 0) {
-    return null
+    return exams && emptyText ? <p className={mutedTextClass}>{emptyText}</p> : null
   }
 
   return (
-    <section className={`mb-6 ${cardClass}`}>
+    <section className={bare ? '' : `mb-6 ${cardClass}`}>
       <h2 className="mb-4 text-xl font-bold">Bài kiểm tra</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
+      {/* Trong tab: xep tren duoi (giua ky roi cuoi ky), de doc theo thu tu; trang khoa hoc: 2 cot */}
+      <div className={`grid gap-4 ${bare ? '' : 'sm:grid-cols-2'}`}>
         {visible.map((exam) => {
           const examPath = `${basePath}/exams/${exam.examType}`
           const inProgress = exam.status === 'IN_PROGRESS'
           // Chua du tien do: de mo cung chua lam duoc (luot dang lam do thi van lam tiep)
           const locked = exam.progressPercent < exam.minProgressPercent
           return (
-            <div key={exam.examType} className="rounded-lg border border-slate-200 p-4 dark:border-slate-700">
+            // Trong tab: 1 hang ngang (thong tin trai, nut phai) -> khong de trong nua ben phai
+            <div key={exam.examType} className={`rounded-lg border border-slate-200 p-4 dark:border-slate-700 ${bare ? 'sm:flex sm:items-center sm:justify-between sm:gap-4' : ''}`}>
+              <div>
               <p className="font-semibold">{EXAM_TITLES[exam.examType]}</p>
               <p className={`mt-1 text-sm ${mutedTextClass}`}>
                 {exam.totalQuestions} câu
@@ -41,7 +46,8 @@ function CourseExamsSection({ courseId, basePath }) {
               {exam.bestScore != null && (
                 <p className="mt-1 text-sm">Điểm cao nhất: <strong>{formatScore(exam.bestScore)}</strong>/10</p>
               )}
-              <div className="mt-3 flex flex-wrap gap-2">
+              </div>
+              <div className={`mt-3 flex flex-wrap gap-2 ${bare ? 'sm:mt-0 sm:shrink-0' : ''}`}>
                 {/* Luot dang lam do van vao tiep duoc ke ca khi giang vien da dong de (cau 115) */}
                 {inProgress && <Link className={primaryButtonClass} to={examPath}>Tiếp tục làm bài</Link>}
                 {!inProgress && exam.open && locked && (

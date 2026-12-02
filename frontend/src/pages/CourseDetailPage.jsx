@@ -6,6 +6,7 @@ import CourseExamsSection from '../components/CourseExamsSection'
 import CourseReviewsSection from '../components/CourseReviewsSection'
 import ErrorAlert from '../components/ErrorAlert'
 import LiveScheduleSection from '../components/LiveScheduleSection'
+import LessonMaterialsDropdown from '../components/LessonMaterialsDropdown'
 import ProgressBar from '../components/ProgressBar'
 import ReasonForm from '../components/ReasonForm'
 import StarRating from '../components/StarRating'
@@ -62,7 +63,8 @@ function CourseDetailPage() {
   const { user, loading: authLoading } = useAuth()
   const [course, setCourse] = useState(null)
   const [lessons, setLessons] = useState([])
-  // { courseId, data }: luu kem courseId -> chuyen sang khoa khac thi tien do cu tu het hieu luc
+  // { courseId, userId, data }: luu kem courseId VA userId -> chuyen khoa khac / dang xuat / doi tai khoan
+  // thi tien do cu tu het hieu luc (truoc day chi kem courseId: dang xuat van thay ✓ va tai lieu cua nguoi cu)
   const [progressState, setProgressState] = useState(null)
   const [error, setError] = useState(null)
   const [enrollError, setEnrollError] = useState(null)
@@ -90,8 +92,8 @@ function CourseDetailPage() {
   // thay nut "Dang ky hoc", bam vao bi 409 (cau 99 trong NOTES)
   function loadProgress() {
     return client.get(`/courses/${courseId}/progress`)
-      .then((response) => setProgressState({ courseId, data: response.data }))
-      .catch((err) => setProgressState({ courseId, data: null, failed: err.response?.status !== 403 }))
+      .then((response) => setProgressState({ courseId, userId: user.id, data: response.data }))
+      .catch((err) => setProgressState({ courseId, userId: user.id, data: null, failed: err.response?.status !== 403 }))
   }
 
   useEffect(() => {
@@ -99,7 +101,7 @@ function CourseDetailPage() {
       return
     }
     loadProgress()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadProgress chi dung courseId
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadProgress chi dung courseId va user
   }, [user, courseId])
 
   async function handleEnroll() {
@@ -156,7 +158,7 @@ function CourseDetailPage() {
   }
 
   const isOwner = user?.id === course.instructorId
-  const currentProgress = progressState?.courseId === courseId ? progressState : null
+  const currentProgress = progressState?.courseId === courseId && progressState.userId === user?.id ? progressState : null
   const progress = currentProgress?.data ?? null
   const progressFailed = currentProgress?.failed === true
   const enrolled = progress !== null
@@ -311,14 +313,14 @@ function CourseDetailPage() {
           <div className={`overflow-hidden p-0! lg:sticky lg:top-4 ${cardClass}`}>
             {introLesson ? (
               <Link className="group relative block" to={`${basePath}/lessons/${introLesson.id}`}>
-                <CourseThumbnail url={course.thumbnailUrl} title={course.title} eager />
+                <CourseThumbnail url={course.thumbnailUrl} title={course.title} category={course.category} eager />
                 <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 text-white transition group-hover:bg-black/55">
                   <span className="flex size-14 items-center justify-center rounded-full bg-white text-2xl text-slate-900">▶</span>
                   <span className="font-semibold">Xem giới thiệu khóa học</span>
                 </span>
               </Link>
             ) : (
-              <CourseThumbnail url={course.thumbnailUrl} title={course.title} eager />
+              <CourseThumbnail url={course.thumbnailUrl} title={course.title} category={course.category} eager />
             )}
 
             <div className="p-5">
@@ -364,7 +366,8 @@ function CourseDetailPage() {
               {lessons.map((lesson) => {
                 const open = canWatch || lesson.preview
                 return (
-                  <li className="flex items-center justify-between gap-4 px-4 py-3" key={lesson.id}>
+                  <li className="px-4 py-3" key={lesson.id}>
+                    <div className="flex items-center justify-between gap-4">
                     <span className="min-w-0 wrap-anywhere">
                       <span className={`mr-3 ${mutedTextClass}`}>{lesson.orderIndex}.</span>
                       {open ? (
@@ -380,6 +383,10 @@ function CourseDetailPage() {
                     <span className={`whitespace-nowrap text-sm ${mutedTextClass}`}>
                       {open ? formatDuration(lesson.durationSeconds) : `🔒 ${formatDuration(lesson.durationSeconds)}`}
                     </span>
+                    </div>
+                    {/* Tai lieu can quyen day du (canWatch): bai xem thu van KHONG mo duoc tai lieu */}
+                    <LessonMaterialsDropdown className="mt-1 ml-7" courseId={course.id} lessonId={lesson.id}
+                      count={lesson.materialCount} canOpen={canWatch} />
                   </li>
                 )
               })}

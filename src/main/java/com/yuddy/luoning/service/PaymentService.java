@@ -1,6 +1,7 @@
 package com.yuddy.luoning.service;
 
 import com.yuddy.luoning.dto.CreatePaymentResponse;
+import com.yuddy.luoning.dto.PageResponse;
 import com.yuddy.luoning.dto.PaymentResponse;
 import com.yuddy.luoning.entity.Course;
 import com.yuddy.luoning.entity.CourseStatus;
@@ -13,11 +14,14 @@ import com.yuddy.luoning.repository.PaymentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -100,8 +104,22 @@ public class PaymentService {
     public PaymentResponse getMyPayment(Long paymentId, Long userId) {
         // Don cua nguoi khac -> 404 (khong cho biet don do co ton tai)
         return paymentRepository.findByIdAndUserId(paymentId, userId)
-                .map(PaymentResponse::new)
+                .map(payment -> new PaymentResponse(payment, expiredBefore()))
                 .orElseThrow(() -> ApiException.notFound("Khong tim thay giao dich"));
+    }
+
+    // Lich su thanh toan cua hoc vien (V4), moi nhat len dau
+    @Transactional(readOnly = true)
+    public PageResponse<PaymentResponse> getMyPayments(Long userId, int page, int size) {
+        Instant expiredBefore = expiredBefore();
+        return new PageResponse<>(paymentRepository.findByUserId(userId,
+                        PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 50), Sort.by(Sort.Direction.DESC, "id")))
+                .map(payment -> new PaymentResponse(payment, expiredBefore)));
+    }
+
+    // Don PENDING tao truoc moc nay = link VNPay da het han (vnp_ExpireDate = luc tao + expire-minutes)
+    private Instant expiredBefore() {
+        return Instant.now().minus(expireAfter);
     }
 
     // ---------- IPN (V2): NOI DUY NHAT chuyen don sang PAID va mo khoa hoc ----------

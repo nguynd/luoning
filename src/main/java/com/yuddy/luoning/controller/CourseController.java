@@ -59,6 +59,13 @@ public class CourseController {
 
     // Danh sach linh vuc cho frontend (nut loc, o chon trong form).
     // Duong dan co dinh "categories" duoc Spring uu tien hon "/{id}" -> khong bi hieu nham la id.
+    // Trang chu: GET /api/courses/featured?type=top-rated&limit=10 (cong khai)
+    @GetMapping("/featured")
+    public List<CourseResponse> getFeaturedCourses(@RequestParam String type,
+            @RequestParam(defaultValue = "10") int limit) {
+        return courseService.getFeaturedCourses(type, limit);
+    }
+
     @GetMapping("/categories")
     public List<CategoryResponse> getCategories() {
         return Arrays.stream(Category.values()).map(CategoryResponse::new).toList();

@@ -1,10 +1,12 @@
 import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
+import Footer from './components/Footer'
 import Header from './components/Header'
 import RequireRole from './components/RequireRole'
 import CourseDetailPage from './pages/CourseDetailPage'
 import AdminUsersPage from './pages/AdminUsersPage'
 import AdminReviewPage from './pages/AdminReviewPage'
+import HomePage from './pages/HomePage'
 import CourseListPage from './pages/CourseListPage'
 import CourseStudentsPage from './pages/CourseStudentsPage'
 import ExamPage from './pages/ExamPage'
@@ -16,6 +18,7 @@ import LiveSessionsPage from './pages/LiveSessionsPage'
 import LessonPage from './pages/LessonPage'
 import LoginPage from './pages/LoginPage'
 import MyCoursesPage from './pages/MyCoursesPage'
+import PaymentHistoryPage from './pages/PaymentHistoryPage'
 import PaymentResultPage from './pages/PaymentResultPage'
 import NotFoundPage from './pages/NotFoundPage'
 import QuestionBankPage from './pages/QuestionBankPage'
@@ -26,12 +29,15 @@ const LiveRoomPage = lazy(() => import('./pages/LiveRoomPage'))
 
 function App() {
   return (
-    <>
+    // min-h-screen + flex-col + phan giua flex-1: trang ngan thi chan trang van nam sat day man hinh
+    <div className="flex min-h-screen flex-col">
       <Header />
 
+      <div className="flex-1">
       <Routes>
         {/* Ai cung vao duoc */}
-        <Route path="/" element={<CourseListPage />} />
+        <Route path="/" element={<HomePage />} />
+        <Route path="/courses" element={<CourseListPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/courses/:courseId" element={<CourseDetailPage />} />
@@ -47,6 +53,7 @@ function App() {
           <Route path="/my-courses" element={<MyCoursesPage />} />
           {/* VNPay chuyen trinh duyet ve day sau khi thanh toan (vnp_ReturnUrl) */}
           <Route path="/payment/result" element={<PaymentResultPage />} />
+          <Route path="/my-payments" element={<PaymentHistoryPage />} />
           <Route path="/courses/:courseId/exams/:examType" element={<ExamPage />} />
           <Route path="/courses/:courseId/exams/:examType/result" element={<ExamResultPage />} />
         </Route>
@@ -69,7 +76,9 @@ function App() {
         {/* Khong khop route nao o tren */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-    </>
+      </div>
+      <Footer />
+    </div>
   )
 }
 

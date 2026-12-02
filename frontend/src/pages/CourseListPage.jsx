@@ -1,51 +1,24 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import client from '../api/client'
-import CourseCard from '../components/CourseCard'
+import CourseSummaryCard from '../components/CourseSummaryCard'
+import Icon from '../components/Icon'
+import { categoryIcon } from '../utils/categories'
+import { useMyEnrollments } from '../hooks/useMyEnrollments'
 import { rememberCourseListUrl } from '../utils/courseListUrl'
 import { isNotFoundError } from '../utils/errors'
-import { courseUrl } from '../utils/slug'
 import ErrorAlert from '../components/ErrorAlert'
 import Pagination from '../components/Pagination'
 import NotFoundPage from './NotFoundPage'
 import { cardClass, inputClass, mutedTextClass, primaryButtonClass } from '../styles'
-import StarRating from '../components/StarRating'
-import { formatPrice, formatTotalDuration } from '../utils/format'
-
-// "12 bai · 3 giờ 20 phút" (an phan thoi luong neu chua co video)
-function CourseMeta({ stats }) {
-  if (!stats) {
-    return null
-  }
-  if (stats.lessonCount === 0) {
-    return (
-      <p className={`text-sm ${mutedTextClass}`}>
-        Sắp ra mắt
-      </p>
-    )
-  }
-  const duration = formatTotalDuration(stats.totalDurationSeconds)
-  return (
-    <>
-      {/* Giong Udemy: 4,7 ★★★★★ (128). Chua co danh gia -> an dong nay, khong hien "0 sao" */}
-      {stats.reviewCount > 0 && (
-        <p className="flex items-center gap-1 text-sm">
-          <strong className="text-amber-700 dark:text-amber-400">{stats.averageRating.toLocaleString('vi-VN')}</strong>
-          <StarRating value={stats.averageRating} size="text-sm" />
-          <span className={mutedTextClass}>({stats.reviewCount})</span>
-        </p>
-      )}
-      <p className={`text-sm ${mutedTextClass}`}>
-        {stats.lessonCount} bài{duration && ` · ${duration}`}
-      </p>
-    </>
-  )
-}
 
 function CourseListPage() {
   // Tu khoa, linh vuc va so trang nam tren URL: /?q=java&category=IT&page=1
   // -> F5 khong mat, bam Back quay lai dung trang, gui link cho nguoi khac duoc
   const [searchParams, setSearchParams] = useSearchParams()
+  // Khoa hoc vien da dang ky: VAN hien trong ket qua tim kiem, nhung danh dau "Da dang ky"
+  const { enrollments } = useMyEnrollments()
+  const enrolledIds = new Set(enrollments.map((item) => item.courseId))
   const location = useLocation()
   const q = searchParams.get('q') ?? ''
   const category = searchParams.get('category') ?? ''
@@ -149,9 +122,9 @@ function CourseListPage() {
   const courses = data?.content ?? []
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <h1 className="mb-1 text-3xl font-bold">Khóa học</h1>
-      <p className={`mb-6 ${mutedTextClass}`}>Chọn một khóa học để bắt đầu.</p>
+    <main className="mx-auto max-w-6xl px-4 py-8">
+      <h1 className="mb-1 text-3xl font-bold">Tất cả khóa học</h1>
+      <p className={`mb-6 ${mutedTextClass}`}>Tìm khóa học theo tên hoặc lọc theo lĩnh vực.</p>
 
       {/* key={q}: khi q tren URL doi (vd bam Back), o nhap duoc tao lai voi gia tri moi */}
       <form className="mb-6 flex gap-2" onSubmit={handleSearch}>
@@ -166,8 +139,8 @@ function CourseListPage() {
       </form>
 
       {categories.length > 0 && (
-        // Dien thoai: hang nut cuon ngang trong khung, trang khong bi cuon ngang
-        <div className="mb-6 flex gap-2 overflow-x-auto pb-2">
+        // Xuong dong (flex-wrap) thay vi cuon ngang: 10 linh vuc vua 2 dong, khong con thanh cuon xam cua Windows
+        <div className="mb-6 flex flex-wrap gap-2">
           {[{ code: '', label: 'Tất cả' }, ...categories].map((item) => (
             <button
               key={item.code || 'all'}
@@ -175,11 +148,12 @@ function CourseListPage() {
               // aria-pressed: trinh doc man hinh biet nut nao dang duoc chon
               aria-pressed={item.code === category}
               onClick={() => handleCategoryChange(item.code)}
-              className={`whitespace-nowrap rounded-full border px-4 py-1.5 text-sm transition ${item.code === category
-                ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-                : 'border-slate-300 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-700'
+              className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-4 py-1.5 text-sm transition ${item.code === category
+                ? 'border-brand-700 bg-brand-700 text-white dark:border-brand-500 dark:bg-brand-600'
+                : 'border-slate-300 bg-white hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700'
                 }`}
             >
+              {item.code && <Icon name={categoryIcon(item.code)} className="text-xs" />}
               {item.label}
             </button>
           ))}
@@ -201,19 +175,9 @@ function CourseListPage() {
         <p className={`mb-4 ${mutedTextClass}`}>Tìm thấy {data.totalElements} khóa học cho "{q}"</p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {courses.map((course) => (
-          <CourseCard
-            key={course.id}
-            to={courseUrl(course.id, course.title)}
-            title={course.title}
-            thumbnailUrl={course.thumbnailUrl}
-            instructorName={course.instructorName}
-            label={course.categoryLabel}
-          >
-            <CourseMeta stats={course.stats} />
-            <p className="mt-2 font-bold text-teal-700 dark:text-teal-400">{formatPrice(course.price)}</p>
-          </CourseCard>
+          <CourseSummaryCard key={course.id} course={course} enrolled={enrolledIds.has(course.id)} />
         ))}
       </div>
 

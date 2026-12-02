@@ -18,6 +18,7 @@ import com.yuddy.luoning.dto.LessonResponse;
 import com.yuddy.luoning.entity.Course;
 import com.yuddy.luoning.entity.Lesson;
 import com.yuddy.luoning.exception.ApiException;
+import com.yuddy.luoning.repository.CourseQuestionRepository;
 import com.yuddy.luoning.repository.LessonMaterialRepository;
 import com.yuddy.luoning.repository.LessonProgressRepository;
 import com.yuddy.luoning.repository.LessonRepository;
@@ -34,6 +35,7 @@ public class LessonService {
     private final VideoTokenService videoTokenService;
     private final LessonMaterialRepository materialRepository;
     private final MaterialStorageService materialStorageService;
+    private final CourseQuestionRepository courseQuestionRepository;
     private final String publicBaseUrl;
 
     public LessonService(LessonRepository lessonRepository,
@@ -44,6 +46,7 @@ public class LessonService {
             VideoTokenService videoTokenService,
             LessonMaterialRepository materialRepository,
             MaterialStorageService materialStorageService,
+            CourseQuestionRepository courseQuestionRepository,
             @Value("${app.public-base-url}") String publicBaseUrl) {
         this.lessonRepository = lessonRepository;
         this.progressRepository = progressRepository;
@@ -53,6 +56,7 @@ public class LessonService {
         this.videoTokenService = videoTokenService;
         this.materialRepository = materialRepository;
         this.materialStorageService = materialStorageService;
+        this.courseQuestionRepository = courseQuestionRepository;
         this.publicBaseUrl = publicBaseUrl;
     }
 
@@ -60,9 +64,18 @@ public class LessonService {
     public List<LessonResponse> getLessons(Long courseId, Long viewerId) {
         courseService.findVisibleCourse(courseId, viewerId); // không có hoặc không được xem → 404
 
+        return toResponses(courseId, lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId));
+    }
+
+    // Gan so tai lieu cho tung bai (1 truy van cho ca khoa)
+    private List<LessonResponse> toResponses(Long courseId, List<Lesson> lessons) {
+        Map<Long, Long> materialCounts = new HashMap<>();
+        for (LessonMaterialRepository.MaterialCountView row : materialRepository.countByCourseIdGroupByLesson(courseId)) {
+            materialCounts.put(row.getLessonId(), row.getTotal());
+        }
         List<LessonResponse> result = new ArrayList<>();
-        for (Lesson lesson : lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId)) {
-            result.add(new LessonResponse(lesson));
+        for (Lesson lesson : lessons) {
+            result.add(new LessonResponse(lesson, materialCounts.getOrDefault(lesson.getId(), 0L)));
         }
         return result;
     }
@@ -166,6 +179,8 @@ public class LessonService {
         // Tai lieu PDF cung tro toi bai: xoa file (sau commit) + dong trong DB
         materialRepository.findFileNamesByLessonId(lessonId).forEach(materialStorageService::deleteAfterCommit);
         materialRepository.deleteByLessonId(lessonId);
+        // Hoi dap cua bai KHONG xoa (van la FAQ co ich) -> thanh cau hoi chung cua khoa (lesson_id = NULL)
+        courseQuestionRepository.detachFromLesson(lessonId);
         lessonRepository.delete(lesson);
 
         // Danh so lai cac bai con lai de khong bi hong thu tu (1, 2, 4 → 1, 2, 3)
@@ -189,13 +204,13 @@ public class LessonService {
             throw ApiException.badRequest("Danh sach bai giang khong khop voi khoa hoc");
         }
 
-        List<LessonResponse> result = new ArrayList<>();
+        List<Lesson> reordered = new ArrayList<>();
         for (int i = 0; i < lessonIds.size(); i++) {
             Lesson lesson = byId.get(lessonIds.get(i));
             lesson.setOrderIndex(i + 1);
-            result.add(new LessonResponse(lesson));
+            reordered.add(lesson);
         }
-        return result;
+        return toResponses(courseId, reordered);
     }
 
     // Quyen da duoc kiem tra luc cap token o getLesson, o day chi kiem tra token

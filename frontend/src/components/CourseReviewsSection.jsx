@@ -3,6 +3,7 @@ import client from '../api/client'
 import { cardClass, dangerButtonClass, inputClass, mutedTextClass, primaryButtonClass, secondaryButtonClass } from '../styles'
 import { getErrorMessage } from '../utils/errors'
 import { formatDate } from '../utils/format'
+import Avatar from './Avatar'
 import StarRating from './StarRating'
 
 const PAGE_SIZE = 10
@@ -156,7 +157,8 @@ function MyReviewForm({ courseId, onChanged }) {
 }
 
 // Khoi "Danh gia" tren trang khoa hoc (R2). canReview: hoc vien da dang ky
-function CourseReviewsSection({ courseId, canReview }) {
+// bare: nam trong tab cua trang hoc -> bo khung the (tab da la 1 khoi rieng, giong Udemy)
+function CourseReviewsSection({ courseId, canReview, bare = false }) {
   const [summary, setSummary] = useState(null)
   const [reviews, setReviews] = useState([])
   const [page, setPage] = useState(0) // trang da tai xong cuoi cung
@@ -201,7 +203,7 @@ function CourseReviewsSection({ courseId, canReview }) {
   }
 
   return (
-    <section className={`mb-6 ${cardClass}`} aria-label="Đánh giá của học viên">
+    <section className={bare ? '' : `mb-6 ${cardClass}`} aria-label="Đánh giá của học viên">
       <h2 className="mb-4 text-xl font-bold">Đánh giá của học viên</h2>
 
       {summary.total > 0 && (
@@ -235,16 +237,19 @@ function CourseReviewsSection({ courseId, canReview }) {
       {summary.total === 0 && <p className={mutedTextClass}>Chưa có đánh giá nào.</p>}
       <ul className="divide-y divide-slate-200 dark:divide-slate-700">
         {reviews.map((review) => (
-          <li key={review.id} className="py-4">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="font-semibold">{review.reviewerName}</span>
-              <StarRating value={review.rating} size="text-sm" />
-              <span className={`text-xs ${mutedTextClass}`}>
-                {formatDate(review.updatedAt)}
-                {review.updatedAt !== review.createdAt && ' (đã sửa)'}
-              </span>
+          <li key={review.id} className="flex gap-4 py-5">
+            <Avatar name={review.reviewerName} />
+            <div className="min-w-0">
+              <p className="font-semibold">{review.reviewerName}</p>
+              <div className="flex flex-wrap items-center gap-x-2">
+                <StarRating value={review.rating} size="text-sm" />
+                <span className={`text-xs ${mutedTextClass}`}>
+                  {formatDate(review.updatedAt)}
+                  {review.updatedAt !== review.createdAt && ' (đã sửa)'}
+                </span>
+              </div>
+              {review.comment && <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{review.comment}</p>}
             </div>
-            {review.comment && <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{review.comment}</p>}
           </li>
         ))}
       </ul>

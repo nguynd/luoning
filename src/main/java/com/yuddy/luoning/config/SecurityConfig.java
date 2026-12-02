@@ -62,6 +62,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/courses/*/students").hasAnyRole("INSTRUCTOR", "ADMIN")
                         // Token live: hoc vien cung goi bang POST -> dat TRUOC rule POST /api/courses/** (chi giang vien)
                         .requestMatchers("/api/courses/*/live/**").authenticated()
+                        // Hoi dap: hoc vien CUNG hoi/tra loi (POST) -> dat TRUOC rule "POST /api/courses/** chi giang vien";
+                        // xem cung phai dang nhap -> dat TRUOC rule GET cong khai. Ai la "nguoi trong lop" thi service kiem tra
+                        .requestMatchers("/api/courses/*/qna/**").authenticated()
                         // Cac API thi con lai (hoc vien lam bai) phai dang nhap
                         .requestMatchers("/api/courses/*/exams/**").authenticated()
                         // Tien do la du lieu rieng cua hoc vien -> phai dat TRUOC quy tac GET cong khai ben duoi,

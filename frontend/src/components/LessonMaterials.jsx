@@ -6,7 +6,8 @@ import { formatFileSize, openMaterial } from '../utils/materials'
 
 // Tai lieu PDF cua bai dang hoc (M2), hien duoi video. Chi goi khi nguoi xem co quyen day du
 // (khach xem bai "xem thu" nhan 401 -> trang hoc khong render component nay)
-function LessonMaterials({ courseId, lessonId }) {
+// bare: nam trong tab cua trang hoc -> bo khung the (tab da la 1 khoi rieng, giong Udemy)
+function LessonMaterials({ courseId, lessonId, emptyText, bare = false }) {
   const [state, setState] = useState({ lessonId: null, materials: [] })
   const [error, setError] = useState(null)
 
@@ -19,7 +20,8 @@ function LessonMaterials({ courseId, lessonId }) {
   // Chuyen sang bai khac: danh sach cu khong thuoc bai nay -> an cho toi khi tai xong
   const materials = state.lessonId === lessonId ? state.materials : []
   if (materials.length === 0) {
-    return null
+    // Chi bao "chua co" khi da tai xong dung bai nay (dang tai thi chua ket luan)
+    return emptyText && state.lessonId === lessonId ? <p className="text-slate-500 dark:text-slate-400">{emptyText}</p> : null
   }
 
   async function handle(material, download) {
@@ -32,13 +34,13 @@ function LessonMaterials({ courseId, lessonId }) {
   }
 
   return (
-    <section className="mt-4 rounded-lg border border-slate-200 p-4 dark:border-slate-700" aria-label="Tài liệu bài học">
-      <h2 className="mb-2 font-semibold">Tài liệu bài học</h2>
+    <section className={bare ? '' : 'mt-4 rounded-lg border border-slate-200 p-4 dark:border-slate-700'} aria-label="Tài liệu bài học">
+      <h2 className={bare ? 'mb-4 text-xl font-bold' : 'mb-2 font-semibold'}>Tài liệu bài học</h2>
       <ul className="space-y-2">
         {materials.map((material) => (
           <li key={material.id} className="flex flex-wrap items-center justify-between gap-2">
             <span className="min-w-0 wrap-anywhere">
-              📄 {material.title} <span className={`text-sm ${mutedTextClass}`}>· {formatFileSize(material.sizeBytes)}</span>
+              {material.title} <span className={`text-sm ${mutedTextClass}`}>· {formatFileSize(material.sizeBytes)}</span>
             </span>
             <span className="flex gap-2">
               <button className={`${secondaryButtonClass} text-sm`} type="button" onClick={() => handle(material, false)}>Xem</button>

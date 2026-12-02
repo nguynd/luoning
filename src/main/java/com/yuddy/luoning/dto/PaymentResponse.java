@@ -13,10 +13,15 @@ public record PaymentResponse(
         long amount,
         PaymentStatus status,
         Instant createdAt,
-        Instant paidAt) {
+        Instant paidAt,
+        // PENDING ma link VNPay da het han (khach mo trang VNPay roi bo di) -> khong the thanh toan nua.
+        // TINH luc doc thay vi them trang thai EXPIRED vao enum: khoi sua CHECK constraint bang tay
+        // (Hibernate tao CHECK cho cot enum - bay da gap voi courses_status_check)
+        boolean expired) {
 
-    public PaymentResponse(Payment p) {
+    public PaymentResponse(Payment p, Instant expiredBefore) {
         this(p.getId(), p.getCourse().getId(), p.getCourse().getTitle(), p.getAmount(), p.getStatus(),
-                p.getCreatedAt(), p.getPaidAt());
+                p.getCreatedAt(), p.getPaidAt(),
+                p.getStatus() == PaymentStatus.PENDING && p.getCreatedAt().isBefore(expiredBefore));
     }
 }

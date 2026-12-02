@@ -86,7 +86,7 @@ function ThumbnailUploader({ course, onChange }) {
       <p className="mb-2 text-sm font-semibold">Ảnh bìa</p>
       <ErrorAlert error={error} fallback="Không tải được ảnh bìa" />
       <div className="grid gap-4 sm:grid-cols-[240px_1fr] sm:items-center">
-        <CourseThumbnail className="rounded-md" url={course.thumbnailUrl} title={course.title} eager />
+        <CourseThumbnail className="rounded-md" url={course.thumbnailUrl} title={course.title} category={course.category} eager />
         <div>
           <p className={`mb-3 text-sm ${mutedTextClass}`}>
             Tỉ lệ 16:9 hiển thị đẹp nhất (ví dụ 1280×720). Ảnh lớn được tự thu nhỏ trước khi tải lên.

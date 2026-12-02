@@ -8,8 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.core.io.Resource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -37,6 +40,8 @@ import com.yuddy.luoning.repository.EnrollmentRepository;
 import com.yuddy.luoning.repository.ExamConfigRepository;
 import com.yuddy.luoning.repository.LessonRepository;
 import com.yuddy.luoning.repository.LiveSessionRepository;
+import com.yuddy.luoning.repository.CourseAnswerRepository;
+import com.yuddy.luoning.repository.CourseQuestionRepository;
 import com.yuddy.luoning.repository.QuestionRepository;
 
 @Service
@@ -50,10 +55,14 @@ public class CourseService {
     private final ImageStorageService imageStorageService;
     // Chi dung khi xoa khoa hoc: xoa het du lieu con truoc (khoa ngoai)
     private final QuestionRepository questionRepository;
+    private final CourseQuestionRepository courseQuestionRepository;
+    private final CourseAnswerRepository courseAnswerRepository;
     private final ExamConfigRepository examConfigRepository;
     private final LiveSessionRepository liveSessionRepository;
     private final ChatMessageRepository chatMessageRepository;
     private final CourseReviewRepository courseReviewRepository;
+    // Khoa phai co it nhat bay nhieu danh gia moi vao hang "Danh gia cao nhat" (app.featured.min-reviews)
+    private final long featuredMinReviews;
     private final LessonMaterialRepository materialRepository;
     private final MaterialStorageService materialStorageService;
 
@@ -69,7 +78,10 @@ public class CourseService {
             ChatMessageRepository chatMessageRepository,
             CourseReviewRepository courseReviewRepository,
             LessonMaterialRepository materialRepository,
-            MaterialStorageService materialStorageService) {
+            MaterialStorageService materialStorageService,
+            CourseQuestionRepository courseQuestionRepository,
+            CourseAnswerRepository courseAnswerRepository,
+            @Value("${app.featured.min-reviews:3}") long featuredMinReviews) {
         this.courseRepository = courseRepository;
         this.userService = userService;
         this.lessonRepository = lessonRepository;
@@ -81,8 +93,35 @@ public class CourseService {
         this.liveSessionRepository = liveSessionRepository;
         this.chatMessageRepository = chatMessageRepository;
         this.courseReviewRepository = courseReviewRepository;
+        this.featuredMinReviews = featuredMinReviews;
         this.materialRepository = materialRepository;
         this.materialStorageService = materialStorageService;
+        this.courseQuestionRepository = courseQuestionRepository;
+        this.courseAnswerRepository = courseAnswerRepository;
+    }
+
+    // Khoa tieu bieu cho trang chu (H1): type = top-rated | popular | newest
+    @Transactional(readOnly = true)
+    public List<CourseResponse> getFeaturedCourses(String type, int limit) {
+        Pageable top = PageRequest.of(0, Math.clamp(limit, 1, 20));
+        List<Long> ids = switch (type) {
+            case "top-rated" -> courseRepository.findTopRatedIds(CourseStatus.PUBLISHED, featuredMinReviews, top);
+            case "popular" -> courseRepository.findMostPopularIds(CourseStatus.PUBLISHED, top);
+            case "newest" -> courseRepository.findNewestIds(CourseStatus.PUBLISHED, top);
+            default -> throw ApiException.badRequest("type chi duoc la top-rated, popular hoac newest");
+        };
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        // findByIdIn khong giu thu tu -> sap lai DUNG thu tu xep hang cua buoc 1
+        Map<Long, Course> byId = courseRepository.findByIdIn(ids).stream()
+                .collect(Collectors.toMap(Course::getId, Function.identity()));
+        Map<Long, CourseStats> stats = loadStats(ids); // so bai, hoc vien, diem: van chi vai cau SQL cho ca hang
+        return ids.stream()
+                .map(byId::get)
+                .filter(Objects::nonNull)
+                .map(course -> new CourseResponse(course, stats.get(course.getId())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -400,6 +439,9 @@ public class CourseService {
         // thi XOA LOI (vi pham khoa ngoai, nguoi dung nhan 409 "du lieu khong hop le" kho hieu).
         // Thu tu: con truoc, cha sau (tin nhan -> buoi live)
         questionRepository.deleteByCourseId(id);
+        // Hoi dap: tra loi (con) truoc, cau hoi (cha) sau
+        courseAnswerRepository.deleteByCourseId(id);
+        courseQuestionRepository.deleteByCourseId(id);
         examConfigRepository.deleteByCourseId(id);
         chatMessageRepository.deleteByCourseId(id);
         liveSessionRepository.deleteByCourseId(id);
