@@ -23,6 +23,7 @@ import MyCoursesPage from './pages/MyCoursesPage'
 import PaymentHistoryPage from './pages/PaymentHistoryPage'
 import PaymentResultPage from './pages/PaymentResultPage'
 import NotFoundPage from './pages/NotFoundPage'
+import ProfilePage from './pages/ProfilePage'
 import QuestionBankPage from './pages/QuestionBankPage'
 import RegisterPage from './pages/RegisterPage'
 
@@ -46,6 +47,11 @@ function App() {
         <Route path="/courses/:courseId/lessons/:lessonId" element={<LessonPage />} />
         {/* Link trong thong bao: tro toi khoa, trang nay tu chon bai dang hoc (N2) */}
         <Route path="/courses/:courseId/learn" element={<LearnRedirectPage />} />
+
+        {/* Moi tai khoan da dang nhap: ho so, doi mat khau (A1/A2) */}
+        <Route element={<RequireRole roles={['STUDENT', 'INSTRUCTOR', 'ADMIN']} />}>
+          <Route path="/profile" element={<ProfilePage />} />
+        </Route>
 
         {/* Hoc vien da dang ky + giang vien cua khoa (backend kiem tra them; admin khong vao lop) */}
         <Route element={<RequireRole roles={['STUDENT', 'INSTRUCTOR']} />}>

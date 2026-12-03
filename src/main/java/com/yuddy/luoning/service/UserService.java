@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.yuddy.luoning.dto.PageResponse;
 import com.yuddy.luoning.dto.RegisterRequest;
+import com.yuddy.luoning.dto.UpdateProfileRequest;
 import com.yuddy.luoning.dto.UserResponse;
 import com.yuddy.luoning.entity.Role;
 import com.yuddy.luoning.entity.User;
@@ -78,5 +79,13 @@ public class UserService {
 
     public UserResponse getMe(Long id) {
         return new UserResponse(getById(id));
+    }
+
+    // Ho so (A1): hien chi sua ho ten. Email la ten dang nhap -> doi email can xac minh qua mail (huong phat trien)
+    @Transactional
+    public UserResponse updateProfile(Long id, UpdateProfileRequest request) {
+        User user = getById(id);
+        user.setFullName(request.fullName().trim());
+        return new UserResponse(user);
     }
 }

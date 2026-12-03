@@ -1030,6 +1030,14 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Bạn trả lời: tối ưu cho tác vụ chạy ngầm định kỳ; gọi cả danh sách thì tốn DB, CPU/RAM backend, băng thông, gây giật và tốn pin ở frontend.
 - Đáp án: đúng ✅. Số liệu: `COUNT` trên index `(recipient_id, is_read)` trả khoảng **15 byte**; danh sách phải sắp xếp, phân trang, chuyển JSON 10 dòng, khoảng **2–3 KB** (gấp ~150 lần). 30 giây/lần = **2.880 lần/ngày cho mỗi tab đang mở**. Ý "tốn pin" dẫn tới cải tiến ở N2: **tab bị ẩn thì ngừng hỏi** (`document.hidden`), quay lại thì hỏi ngay. Danh sách chỉ tải khi người dùng **bấm mở chuông**.
 
+**172. Bấm thông báo: chuyển trang NGAY rồi mới gửi `PUT /read` (không đợi). Lợi gì? `PUT` lỗi thì sao, ai sửa lại?**
+- Bạn trả lời: phản hồi tức thì, tránh bị hủy request giữa chừng; `PUT` lỗi thì người dùng vẫn chuyển trang, giao diện tạm giảm số chưa đọc (cập nhật lạc quan, optimistic update).
+- Đáp án: đúng phần lớn ✅. Sửa một ý: đây là **SPA**, chuyển trang bằng React Router **không tải lại trang** nên request đang chạy **không bị hủy**; lý do thật là không bắt người dùng chờ một request chỉ để ghi trạng thái. Phần "ai sửa lại": **lần polling kế tiếp** (≤ 30 giây) lấy `unread-count` **thật từ server**, nên chấm đỏ tự tăng lại; lần mở chuông sau, thông báo đó vẫn hiện "chưa đọc". Server là **nguồn sự thật**, giao diện chỉ đoán trước cho nhanh rồi được polling chỉnh lại.
+
+**173. Cron dọn thông báo `0 0 3 * * *` nếu bỏ `zone = "Asia/Ho_Chi_Minh"` và server cloud chạy giờ UTC thì chạy lúc mấy giờ Việt Nam?**
+- Bạn trả lời: chạy lúc 10 giờ sáng, đúng giờ cao điểm, thay vì 3 giờ sáng thấp điểm.
+- Đáp án: đúng ✅. 03:00 UTC = 10:00 giờ Việt Nam (UTC+7). Không có `zone`, cron dùng **múi giờ của máy chủ**: chạy trên máy dev (giờ VN) thì đúng, deploy lên cloud (thường UTC) thì lệch 7 tiếng mà không ai để ý. Cùng loại lỗi với `toISOString()` trong ô nhập giờ (lệch 7 tiếng) và giờ live trong câu thông báo (đã định dạng theo `Asia/Ho_Chi_Minh`).
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)

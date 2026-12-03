@@ -37,13 +37,18 @@ export function AuthProvider({ children }) {
     setUser(loggedInUser)
   }
 
+  // Sua ho so xong: thay thong tin user dang hien (ten tren header doi ngay, khong can tai lai trang)
+  function updateUser(updatedUser) {
+    setUser(updatedUser)
+  }
+
   function logout() {
     localStorage.removeItem('accessToken')
     setUser(null)
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

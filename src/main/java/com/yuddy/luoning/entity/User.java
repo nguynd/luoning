@@ -43,6 +43,10 @@ public class User {
     @Column(nullable = false)
     private boolean locked = false;
 
+    // Lan doi mat khau gan nhat (null = chua doi lan nao). Token cap TRUOC moc nay bi tu choi
+    // (LockedUserCheckingConverter) -> doi mat khau la dang xuat moi phien cu (vd may o phong lab)
+    private Instant passwordChangedAt;
+
     public User() {
     }
 
@@ -104,5 +108,13 @@ public class User {
 
     public void setRole(Role role) {
         this.role = role;
+    }
+
+    public Instant getPasswordChangedAt() {
+        return passwordChangedAt;
+    }
+
+    public void setPasswordChangedAt(Instant passwordChangedAt) {
+        this.passwordChangedAt = passwordChangedAt;
     }
 }

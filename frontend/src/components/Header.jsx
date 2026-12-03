@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { secondaryButtonClass } from '../styles'
+import Avatar from './Avatar'
 import ExploreMenu from './ExploreMenu'
 import Logo from './Logo'
 import NotificationBell from './NotificationBell'
@@ -44,7 +45,6 @@ function Header() {
               ))}
               {/* key: doi tai khoan -> chuong moi hoan toan (khong giu so dem cua nguoi truoc) */}
               <NotificationBell key={user.id} />
-              <span className="text-slate-500 dark:text-slate-400">{user.fullName}</span>
               <button className={secondaryButtonClass} type="button" onClick={logout}>Đăng xuất</button>
             </nav>
           ) : (
@@ -55,6 +55,14 @@ function Header() {
           ))}
           {/* Hien ca khi chua dang nhap */}
           <ThemeToggle />
+          {/* Ngoai cung ben phai: avatar + ten -> trang ho so (doi ten, doi mat khau) */}
+          {!loading && user && (
+            <NavLink className={({ isActive }) => `flex items-center gap-2 rounded-full py-1 pr-3 pl-1 hover:bg-slate-100 dark:hover:bg-slate-700 ${isActive ? 'font-semibold text-teal-700 dark:text-teal-400' : ''}`}
+              to="/profile" title="Hồ sơ của bạn">
+              <Avatar name={user.fullName} className="size-8 text-xs" />
+              <span className="max-w-40 truncate">{user.fullName}</span>
+            </NavLink>
+          )}
         </div>
       </div>
     </header>
