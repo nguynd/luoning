@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import client from '../api/client'
+import AnnouncementsTab from '../components/AnnouncementsTab'
 import CourseExamsSection from '../components/CourseExamsSection'
 import CourseReviewsSection from '../components/CourseReviewsSection'
 import ErrorAlert from '../components/ErrorAlert'
@@ -26,6 +27,7 @@ const TABS = [
   { key: 'overview', label: 'Tổng quan', show: () => true },
   // Hoi dap: chi nguoi trong lop (hoc vien da dang ky / giang vien / admin) = nguoi co quyen day du
   { key: 'qna', label: 'Hỏi đáp', show: (ctx) => ctx.fullAccess },
+  { key: 'updates', label: 'Cập nhật', show: (ctx) => ctx.fullAccess },
   { key: 'materials', label: 'Tài liệu', show: (ctx) => ctx.fullAccess },
   { key: 'exams', label: 'Bài kiểm tra', show: (ctx) => ctx.isStudent },
   { key: 'live', label: 'Lớp trực tuyến', show: (ctx) => ctx.isStudent || ctx.isOwner },
@@ -363,6 +365,7 @@ function LessonPage() {
             <QnaTab courseId={courseId} lessonId={lesson.id} lessons={lessons} user={user}
               isModerator={tabContext.isOwner || user?.role === 'ADMIN'} />
           )}
+          {activeTab === 'updates' && <AnnouncementsTab courseId={courseId} isModerator={tabContext.isOwner || user?.role === 'ADMIN'} />}
           {activeTab === 'reviews' && <CourseReviewsSection bare courseId={courseId} canReview={tabContext.isStudent} />}
         </div>
       </div>

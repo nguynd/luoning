@@ -13,8 +13,8 @@ import com.yuddy.luoning.entity.Lesson;
 import com.yuddy.luoning.exception.ApiException;
 import com.yuddy.luoning.repository.CourseAnswerRepository;
 import com.yuddy.luoning.repository.CourseQuestionRepository;
-import com.yuddy.luoning.repository.EnrollmentRepository;
 import com.yuddy.luoning.repository.LessonRepository;
+import com.yuddy.luoning.entity.NotificationType;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -31,30 +31,30 @@ public class CourseQuestionService {
 
     private final CourseQuestionRepository questionRepository;
     private final CourseAnswerRepository answerRepository;
-    private final EnrollmentRepository enrollmentRepository;
     private final LessonRepository lessonRepository;
     private final CourseService courseService;
     private final UserService userService;
+    private final NotificationService notificationService;
 
     public CourseQuestionService(CourseQuestionRepository questionRepository,
             CourseAnswerRepository answerRepository,
-            EnrollmentRepository enrollmentRepository,
             LessonRepository lessonRepository,
             CourseService courseService,
-            UserService userService) {
+            UserService userService,
+            NotificationService notificationService) {
         this.questionRepository = questionRepository;
         this.answerRepository = answerRepository;
-        this.enrollmentRepository = enrollmentRepository;
         this.lessonRepository = lessonRepository;
         this.courseService = courseService;
         this.userService = userService;
+        this.notificationService = notificationService;
     }
 
     // GET /qna?lessonId=19&q=jwt&page=0&size=10 - moi nhat truoc
     @Transactional(readOnly = true)
     public PageResponse<CourseQuestionResponse> getQuestions(Long courseId, Long lessonId, String keyword,
             int page, int size, Long userId) {
-        Course course = requireMember(courseId, userId);
+        Course course = courseService.requireMember(courseId, userId);
         String trimmed = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
         // Tu khoa co san % hoac _ (ky tu dac biet cua LIKE) chi lam ket qua rong hon, khong nguy hiem:
         // tham so van duoc bind (khong noi chuoi SQL) -> khong SQL injection (cau 164)
@@ -68,22 +68,30 @@ public class CourseQuestionService {
 
     @Transactional
     public CourseQuestionResponse askQuestion(Long courseId, CourseQuestionRequest request, Long userId) {
-        Course course = requireMember(courseId, userId);
+        Course course = courseService.requireMember(courseId, userId);
         Lesson lesson = null;
         if (request.lessonId() != null) {
             // Bai phai thuoc dung khoa nay (khong gan cau hoi vao bai cua khoa khac)
             lesson = lessonRepository.findByIdAndCourseId(request.lessonId(), courseId)
                     .orElseThrow(() -> ApiException.badRequest("Bai giang khong thuoc khoa hoc nay"));
         }
-        CourseQuestion question = new CourseQuestion(course, lesson, userService.getById(userId),
-                request.title().trim(), request.body().trim());
-        return new CourseQuestionResponse(questionRepository.save(question), course.getInstructor().getId());
+        CourseQuestion question = questionRepository.save(new CourseQuestion(course, lesson,
+                userService.getById(userId), request.title().trim(), request.body().trim()));
+        Long instructorId = course.getInstructor().getId();
+        // Bao giang vien co cau hoi moi (giang vien tu hoi thi thoi)
+        if (!NotificationService.isSelf(userId, instructorId)) {
+            notificationService.notifyUser(instructorId, NotificationType.NEW_QUESTION, course,
+                    question.getAuthor().getFullName() + " đã đặt câu hỏi mới trong «" + course.getTitle() + "»: "
+                            + question.getTitle(),
+                    NotificationService.instructorLink(course, "/qna?question=" + question.getId()));
+        }
+        return new CourseQuestionResponse(question, instructorId);
     }
 
     // Mo 1 cau hoi: noi dung + moi tra loi (cu truoc, moi sau)
     @Transactional(readOnly = true)
     public CourseQuestionDetailResponse getQuestion(Long courseId, Long questionId, Long userId) {
-        Course course = requireMember(courseId, userId);
+        Course course = courseService.requireMember(courseId, userId);
         CourseQuestion question = findQuestion(courseId, questionId);
         Long instructorId = course.getInstructor().getId();
         return new CourseQuestionDetailResponse(new CourseQuestionResponse(question, instructorId),
@@ -94,20 +102,30 @@ public class CourseQuestionService {
     // Ai trong lop cung tra loi duoc (hoc vien giup nhau, giong Udemy), khong chi giang vien
     @Transactional
     public CourseAnswerResponse answer(Long courseId, Long questionId, CourseAnswerRequest request, Long userId) {
-        Course course = requireMember(courseId, userId);
+        Course course = courseService.requireMember(courseId, userId);
         CourseQuestion question = findQuestion(courseId, questionId);
         CourseAnswer answer = answerRepository.save(
                 new CourseAnswer(question, userService.getById(userId), request.body().trim()));
         questionRepository.addAnswerCount(questionId, 1);
-        return new CourseAnswerResponse(answer, course.getInstructor().getId());
+        Long instructorId = course.getInstructor().getId();
+        Long askerId = question.getAuthor().getId();
+        // Bao nguoi hoi (tu tra loi cau cua minh thi thoi). Giang vien tra loi -> ghi ro "(Giang vien)"
+        if (!NotificationService.isSelf(userId, askerId)) {
+            String who = answer.getAuthor().getFullName()
+                    + (NotificationService.isSelf(userId, instructorId) ? " (Giảng viên)" : "");
+            notificationService.notifyUser(askerId, NotificationType.QUESTION_ANSWERED, course,
+                    who + " đã trả lời câu hỏi của bạn: " + question.getTitle(),
+                    NotificationService.learnLink(course, "tab=qna&question=" + questionId));
+        }
+        return new CourseAnswerResponse(answer, instructorId);
     }
 
     // Danh dau "da giai dap": nguoi hoi (biet minh het vuong chua) hoac giang vien / admin
     @Transactional
     public CourseQuestionResponse setResolved(Long courseId, Long questionId, boolean resolved, Long userId) {
-        Course course = requireMember(courseId, userId);
+        Course course = courseService.requireMember(courseId, userId);
         CourseQuestion question = findQuestion(courseId, questionId);
-        if (!question.getAuthor().getId().equals(userId) && !isModerator(course, userId)) {
+        if (!question.getAuthor().getId().equals(userId) && !courseService.isModerator(course, userId)) {
             throw ApiException.forbidden("Chi nguoi hoi hoac giang vien moi danh dau duoc");
         }
         question.setResolved(resolved); // dirty checking -> UPDATE khi commit
@@ -117,9 +135,9 @@ public class CourseQuestionService {
     // Xoa cau hoi (kem moi tra loi): nguoi hoi, hoac giang vien / admin don cau sai lech, loi thoi (cau 165)
     @Transactional
     public void deleteQuestion(Long courseId, Long questionId, Long userId) {
-        Course course = requireMember(courseId, userId);
+        Course course = courseService.requireMember(courseId, userId);
         CourseQuestion question = findQuestion(courseId, questionId);
-        if (!question.getAuthor().getId().equals(userId) && !isModerator(course, userId)) {
+        if (!question.getAuthor().getId().equals(userId) && !courseService.isModerator(course, userId)) {
             throw ApiException.forbidden("Ban khong co quyen xoa cau hoi nay");
         }
         answerRepository.deleteByQuestionId(questionId); // con truoc, cha sau (khoa ngoai)
@@ -128,11 +146,11 @@ public class CourseQuestionService {
 
     @Transactional
     public void deleteAnswer(Long courseId, Long questionId, Long answerId, Long userId) {
-        Course course = requireMember(courseId, userId);
+        Course course = courseService.requireMember(courseId, userId);
         findQuestion(courseId, questionId);
         CourseAnswer answer = answerRepository.findByIdAndQuestionId(answerId, questionId)
                 .orElseThrow(() -> ApiException.notFound("Khong tim thay cau tra loi"));
-        if (!answer.getAuthor().getId().equals(userId) && !isModerator(course, userId)) {
+        if (!answer.getAuthor().getId().equals(userId) && !courseService.isModerator(course, userId)) {
             throw ApiException.forbidden("Ban khong co quyen xoa cau tra loi nay");
         }
         answerRepository.delete(answer);
@@ -143,26 +161,5 @@ public class CourseQuestionService {
     private CourseQuestion findQuestion(Long courseId, Long questionId) {
         return questionRepository.findByIdAndCourseId(questionId, courseId)
                 .orElseThrow(() -> ApiException.notFound("Khong tim thay cau hoi"));
-    }
-
-    // Giang vien cua khoa hoac admin: duoc don dep moi noi dung trong hoi dap
-    private boolean isModerator(Course course, Long userId) {
-        return course.getInstructor().getId().equals(userId) || courseService.isAdmin(userId);
-    }
-
-    // Nguoi trong lop: giang vien cua khoa / admin / hoc vien da dang ky.
-    // Khoa nhap ma khong phai chu -> 404 (findVisibleCourse), chua dang nhap -> 401, chua dang ky -> 403
-    Course requireMember(Long courseId, Long userId) {
-        Course course = courseService.findVisibleCourse(courseId, userId);
-        if (userId == null) {
-            throw ApiException.unauthorized("Dang nhap de xem hoi dap");
-        }
-        boolean member = course.getInstructor().getId().equals(userId)
-                || courseService.isAdmin(userId)
-                || enrollmentRepository.existsByUserIdAndCourseId(userId, courseId);
-        if (!member) {
-            throw ApiException.forbidden("Ban chua dang ky khoa hoc nay");
-        }
-        return course;
     }
 }

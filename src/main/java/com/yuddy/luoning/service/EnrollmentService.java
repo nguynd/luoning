@@ -27,17 +27,20 @@ public class EnrollmentService {
     private final UserService userService;
     private final LessonRepository lessonRepository;
     private final LessonProgressRepository progressRepository;
+    private final NotificationService notificationService;
 
     public EnrollmentService(EnrollmentRepository enrollmentRepository,
             CourseService courseService,
             UserService userService,
             LessonRepository lessonRepository,
-            LessonProgressRepository progressRepository) {
+            LessonProgressRepository progressRepository,
+            NotificationService notificationService) {
         this.enrollmentRepository = enrollmentRepository;
         this.courseService = courseService;
         this.userService = userService;
         this.lessonRepository = lessonRepository;
         this.progressRepository = progressRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -60,8 +63,9 @@ public class EnrollmentService {
 
         User user = userService.getById(userId);
         Enrollment enrollment = new Enrollment(user, course, course.getPrice());
-
-        return new EnrollmentResponse(enrollmentRepository.save(enrollment));
+        EnrollmentResponse response = new EnrollmentResponse(enrollmentRepository.save(enrollment));
+        notificationService.notifyNewEnrollment(course);
+        return response;
     }
 
     @Transactional(readOnly = true)

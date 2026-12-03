@@ -28,8 +28,9 @@ function lessonLabel(question) {
 
 // ---------- Form dat cau hoi ----------
 function AskForm({ courseId, lessons, currentLessonId, onCreated, onCancel }) {
-  // Mac dinh gan vao bai dang hoc (thuong hoi ve bai dang xem); "" = cau hoi chung
-  const [lessonId, setLessonId] = useState(String(currentLessonId))
+  // Mac dinh gan vao bai dang hoc (thuong hoi ve bai dang xem); "" = cau hoi chung.
+  // Trang quan ly cua giang vien khong co "bai dang hoc" (null) -> mac dinh cau hoi chung
+  const [lessonId, setLessonId] = useState(currentLessonId == null ? '' : String(currentLessonId))
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
@@ -236,12 +237,13 @@ function QuestionDetail({ courseId, questionId, user, isModerator, onBack, onCha
 }
 
 // ---------- Tab "Hoi dap" (Q2), giong Udemy Q&A ----------
-// Cau hoi dang mo nam tren URL (?tab=qna&question=2): F5 / gui link / bam thong bao (sau nay) mo dung cau hoi
-function QnaTab({ courseId, lessonId, lessons, user, isModerator }) {
+// Cau hoi dang mo nam tren URL (?tab=qna&question=2): F5 / gui link / bam thong bao (sau nay) mo dung cau hoi.
+// lessonId: bai dang hoc (trang hoc). Trang quan ly cua giang vien truyen null -> bo loc liet ke tung bai
+function QnaTab({ courseId, lessonId = null, lessons, user, isModerator }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const questionId = searchParams.get('question')
   const [asking, setAsking] = useState(false)
-  const [scope, setScope] = useState('all') // all | lesson
+  const [scope, setScope] = useState('all') // all | current (bai dang hoc) | id cua 1 bai cu the
   const [draft, setDraft] = useState('') // dang go trong o tim
   const [keyword, setKeyword] = useState('') // da bam tim
   const [reloadToken, setReloadToken] = useState(0)
@@ -250,7 +252,7 @@ function QnaTab({ courseId, lessonId, lessons, user, isModerator }) {
   const [loadingMore, setLoadingMore] = useState(false)
 
   // Moi bo loc 1 "khoa": doi loc / doi bai (khi loc theo bai) / vua hoi hay xoa -> tai lai tu trang dau
-  const filterLessonId = scope === 'lesson' ? lessonId : null
+  const filterLessonId = scope === 'all' ? null : scope === 'current' ? lessonId : Number(scope)
   const listKey = `${courseId}|${filterLessonId}|${keyword}|${reloadToken}`
   const params = (page) => ({ lessonId: filterLessonId ?? undefined, q: keyword || undefined, page, size: PAGE_SIZE })
 
@@ -342,9 +344,11 @@ function QnaTab({ courseId, lessonId, lessons, user, isModerator }) {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-sm font-medium">
           Bộ lọc:
-          <select className={`${inputClass} mt-0 w-auto py-1.5`} value={scope} onChange={(event) => setScope(event.target.value)}>
+          <select className={`${inputClass} mt-0 w-auto max-w-xs py-1.5`} value={scope} onChange={(event) => setScope(event.target.value)}>
             <option value="all">Tất cả các bài giảng</option>
-            <option value="lesson">Bài giảng hiện tại</option>
+            {lessonId != null
+              ? <option value="current">Bài giảng hiện tại</option>
+              : lessons.map((lesson) => <option key={lesson.id} value={lesson.id}>Bài {lesson.orderIndex}. {lesson.title}</option>)}
           </select>
         </label>
         <button className={`${secondaryButtonClass} text-sm`} type="button" onClick={() => setAsking(true)}>

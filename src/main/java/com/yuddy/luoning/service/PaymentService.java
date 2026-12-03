@@ -54,6 +54,7 @@ public class PaymentService {
     private final EnrollmentRepository enrollmentRepository;
     private final CourseService courseService;
     private final UserService userService;
+    private final NotificationService notificationService;
     private final String tmnCode;
     private final String hashSecret;
     private final String payUrl;
@@ -68,11 +69,13 @@ public class PaymentService {
             @Value("${app.vnpay.hash-secret}") String hashSecret,
             @Value("${app.vnpay.pay-url}") String payUrl,
             @Value("${app.vnpay.return-url}") String returnUrl,
-            @Value("${app.vnpay.expire-minutes:15}") long expireMinutes) {
+            @Value("${app.vnpay.expire-minutes:15}") long expireMinutes,
+            NotificationService notificationService) {
         this.paymentRepository = paymentRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.courseService = courseService;
         this.userService = userService;
+        this.notificationService = notificationService;
         this.tmnCode = tmnCode;
         this.hashSecret = hashSecret;
         this.payUrl = payUrl;
@@ -163,6 +166,8 @@ public class PaymentService {
                     payment.getCourse().getId(), payment.getTxnRef());
         } else {
             enrollmentRepository.save(new Enrollment(payment.getUser(), payment.getCourse(), payment.getAmount()));
+            // Cung transaction voi IPN: IPN loi (rollback) -> khong bao "co hoc vien moi" sai
+            notificationService.notifyNewEnrollment(payment.getCourse());
         }
         return IpnResult.SUCCESS;
     }

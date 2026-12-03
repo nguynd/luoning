@@ -40,7 +40,9 @@ import com.yuddy.luoning.repository.EnrollmentRepository;
 import com.yuddy.luoning.repository.ExamConfigRepository;
 import com.yuddy.luoning.repository.LessonRepository;
 import com.yuddy.luoning.repository.LiveSessionRepository;
+import com.yuddy.luoning.repository.CourseAnnouncementRepository;
 import com.yuddy.luoning.repository.CourseAnswerRepository;
+import com.yuddy.luoning.repository.NotificationRepository;
 import com.yuddy.luoning.repository.CourseQuestionRepository;
 import com.yuddy.luoning.repository.QuestionRepository;
 
@@ -57,6 +59,8 @@ public class CourseService {
     private final QuestionRepository questionRepository;
     private final CourseQuestionRepository courseQuestionRepository;
     private final CourseAnswerRepository courseAnswerRepository;
+    private final CourseAnnouncementRepository courseAnnouncementRepository;
+    private final NotificationRepository notificationRepository;
     private final ExamConfigRepository examConfigRepository;
     private final LiveSessionRepository liveSessionRepository;
     private final ChatMessageRepository chatMessageRepository;
@@ -81,6 +85,8 @@ public class CourseService {
             MaterialStorageService materialStorageService,
             CourseQuestionRepository courseQuestionRepository,
             CourseAnswerRepository courseAnswerRepository,
+            CourseAnnouncementRepository courseAnnouncementRepository,
+            NotificationRepository notificationRepository,
             @Value("${app.featured.min-reviews:3}") long featuredMinReviews) {
         this.courseRepository = courseRepository;
         this.userService = userService;
@@ -98,6 +104,8 @@ public class CourseService {
         this.materialStorageService = materialStorageService;
         this.courseQuestionRepository = courseQuestionRepository;
         this.courseAnswerRepository = courseAnswerRepository;
+        this.courseAnnouncementRepository = courseAnnouncementRepository;
+        this.notificationRepository = notificationRepository;
     }
 
     // Khoa tieu bieu cho trang chu (H1): type = top-rated | popular | newest
@@ -222,6 +230,28 @@ public class CourseService {
 
     // Them 1 cau SQL, nhung chi chay khi khoa CHUA xuat ban va nguoi xem khong phai chu/hoc vien
     // (truong hop hiem) -> khong anh huong trang chu
+    // "Nguoi trong lop": giang vien cua khoa / admin / hoc vien da dang ky. Dung cho noi dung BEN TRONG khoa
+    // (hoi dap, cap nhat): khoa nhap ma khong phai chu -> 404, chua dang nhap -> 401, chua dang ky -> 403.
+    // Kiem tra truoc khi tim tai nguyen con -> nguoi ngoai khong do duoc id nao ton tai (cau 166)
+    public Course requireMember(Long courseId, Long userId) {
+        Course course = findVisibleCourse(courseId, userId);
+        if (userId == null) {
+            throw ApiException.unauthorized("Dang nhap de xem noi dung nay");
+        }
+        boolean member = course.getInstructor().getId().equals(userId)
+                || isAdmin(userId)
+                || enrollmentRepository.existsByUserIdAndCourseId(userId, courseId);
+        if (!member) {
+            throw ApiException.forbidden("Ban chua dang ky khoa hoc nay");
+        }
+        return course;
+    }
+
+    // Giang vien cua khoa hoac admin: duoc quan ly noi dung trong lop (xoa hoi dap, dang cap nhat)
+    public boolean isModerator(Course course, Long userId) {
+        return course.getInstructor().getId().equals(userId) || isAdmin(userId);
+    }
+
     public boolean isAdmin(Long userId) {
         return userService.getById(userId).getRole() == Role.ADMIN;
     }
@@ -442,6 +472,8 @@ public class CourseService {
         // Hoi dap: tra loi (con) truoc, cau hoi (cha) sau
         courseAnswerRepository.deleteByCourseId(id);
         courseQuestionRepository.deleteByCourseId(id);
+        courseAnnouncementRepository.deleteByCourseId(id);
+        notificationRepository.deleteByCourseId(id);
         examConfigRepository.deleteByCourseId(id);
         chatMessageRepository.deleteByCourseId(id);
         liveSessionRepository.deleteByCourseId(id);

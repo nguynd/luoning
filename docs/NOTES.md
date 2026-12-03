@@ -1022,6 +1022,14 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Bạn trả lời: quá tải server bởi truy vấn rác, giao diện giật, và **request cũ về sau đè kết quả mới**. Kỹ thuật chuẩn: **debounce** 300–500 ms + **AbortController** hủy request cũ.
 - Đáp án: đúng ✅. Ý "request cũ về sau đè kết quả mới" (**race condition**) có trong code thật: đổi bộ lọc khi request trước chưa về thì kết quả cũ ghi đè, màn hình kẹt "Đang tải...". Đã sửa bằng **cờ `ignore` trong cleanup của `useEffect`**: effect cũ bị dọn thì kết quả của nó bị bỏ qua. AbortController còn tốt hơn một chút (hủy hẳn request, đỡ tốn băng thông), còn cờ `ignore` là cách đơn giản React khuyến nghị và đủ đúng.
 
+**170. Thông báo lưu sẵn câu chữ hoàn chỉnh. Giảng viên đổi tên khóa thì thông báo cũ hiện gì? Lỗi hay chấp nhận được?**
+- Bạn trả lời: vẫn hiện tên cũ; chấp nhận được vì ít khi đổi tên, và tiết kiệm truy vấn so với lưu `courseId` rồi ghép lúc đọc.
+- Đáp án: đúng ✅. Đây là kiểu **lưu ảnh chụp (snapshot)**, giống email đã gửi: đúng tại thời điểm xảy ra (vd "lên lịch lúc 20:00" rồi đổi giờ thì thông báo cũ vẫn đúng với thứ đã gửi, muốn báo giờ mới thì gửi thông báo mới). Mặt trái: câu tiếng Việt bị "đóng băng" trong DB nên **làm bản tiếng Anh sau này khó**. Cách "lưu `type` + tham số rồi ghép chữ lúc đọc" đổi được ngôn ngữ và luôn hiện tên mới, đổi lại phải tra thêm lúc đọc. Nên ghi vào báo cáo như một đánh đổi.
+
+**171. Vì sao `unread-count` là API riêng chỉ trả 1 con số? Polling cả danh sách mỗi 30 giây tốn ở đâu?**
+- Bạn trả lời: tối ưu cho tác vụ chạy ngầm định kỳ; gọi cả danh sách thì tốn DB, CPU/RAM backend, băng thông, gây giật và tốn pin ở frontend.
+- Đáp án: đúng ✅. Số liệu: `COUNT` trên index `(recipient_id, is_read)` trả khoảng **15 byte**; danh sách phải sắp xếp, phân trang, chuyển JSON 10 dòng, khoảng **2–3 KB** (gấp ~150 lần). 30 giây/lần = **2.880 lần/ngày cho mỗi tab đang mở**. Ý "tốn pin" dẫn tới cải tiến ở N2: **tab bị ẩn thì ngừng hỏi** (`document.hidden`), quay lại thì hỏi ngay. Danh sách chỉ tải khi người dùng **bấm mở chuông**.
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)
@@ -1208,6 +1216,10 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 
 **Hạ tầng**
 - **Flyway** để quản lý thay đổi schema (thay cho `ddl-auto: update`).
+- **Bản tiếng Anh (đa ngôn ngữ, i18n)**, ý tưởng ngày 03/12, bạn quyết định **gác lại**. Khối lượng đo thực tế: khoảng 655 dòng chữ tiếng Việt trong 56 file FE, khoảng 67 câu lỗi backend, ước tính 18–20 giờ. Cách làm: (1) FE dùng `react-i18next`, mỗi chữ thành một khóa trong `vi.json` / `en.json`, nút đổi ngôn ngữ trên header, lưu lựa chọn vào localStorage; (2) ngày giờ và tiền dùng `Intl` theo ngôn ngữ đang chọn; (3) backend trả **mã lỗi** (vd `COURSE_NOT_ENROLLED`) thay vì câu chữ, FE tự dịch; (4) nội dung do giảng viên nhập (tên khóa, mô tả, câu hỏi thi) **không dịch tự động**, muốn có thì cần thêm cột cho từng ngôn ngữ.
+- **Thông báo lỗi backend đang là tiếng Việt không dấu** ("Ban chua dang ky khoa hoc nay") và hiển thị thẳng cho người dùng. Nên sửa thành có dấu trong đợt polish, dù có làm i18n hay không.
+- **Tin nhắn riêng** giữa học viên và giảng viên: ngày 03/12 đổi lấy **Hỏi đáp + Cập nhật + chuông thông báo** (khoảng 14 giờ). Hỏi đáp công khai trong lớp đã thay được phần lớn nhu cầu hỏi giảng viên.
+- **Bình luận dưới bản "Cập nhật"** (Udemy có), **gửi email** khi có cập nhật hoặc thông báo mới, và **đẩy thông báo tức thì** bằng SSE/WebSocket (hiện chuông hỏi lại server mỗi 30 giây).
 - Ứng dụng di động.
 - Dọn file mồ côi định kỳ, tách `FileCleanupService` dùng chung.
 

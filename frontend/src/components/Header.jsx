@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext'
 import { secondaryButtonClass } from '../styles'
 import ExploreMenu from './ExploreMenu'
 import Logo from './Logo'
+import NotificationBell from './NotificationBell'
 import ThemeToggle from './ThemeToggle'
 
 // Menu theo vai tro: moi vai tro thay dung nhung muc minh dung duoc
@@ -41,6 +42,8 @@ function Header() {
               {(MENU[user.role] ?? []).map((item) => (
                 <NavLink key={item.to} className={navClass} to={item.to}>{item.label}</NavLink>
               ))}
+              {/* key: doi tai khoan -> chuong moi hoan toan (khong giu so dem cua nguoi truoc) */}
+              <NotificationBell key={user.id} />
               <span className="text-slate-500 dark:text-slate-400">{user.fullName}</span>
               <button className={secondaryButtonClass} type="button" onClick={logout}>Đăng xuất</button>
             </nav>

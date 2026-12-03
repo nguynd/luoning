@@ -12,6 +12,9 @@ import com.yuddy.luoning.exception.ApiException;
 import com.yuddy.luoning.repository.EnrollmentRepository;
 import com.yuddy.luoning.repository.LiveSessionRepository;
 import com.yuddy.luoning.security.LiveKitTokenService;
+import com.yuddy.luoning.entity.NotificationType;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +39,11 @@ public class LiveService {
     private final LiveKitTokenService liveKitTokenService;
     private final LiveKitRoomClient liveKitRoomClient;
     private final JsonMapper jsonMapper;
+    private final NotificationService notificationService;
+
+    // Gio live trong cau thong bao: theo gio Viet Nam (server co the chay UTC khi deploy)
+    private static final DateTimeFormatter LIVE_TIME =
+            DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
     private final String serverUrl;
     private final Duration autoEndGrace;
 
@@ -47,7 +55,8 @@ public class LiveService {
             LiveKitRoomClient liveKitRoomClient,
             JsonMapper jsonMapper,
             @Value("${app.livekit.url}") String serverUrl,
-            @Value("${app.live.auto-end-grace-minutes:30}") long autoEndGraceMinutes) {
+            @Value("${app.live.auto-end-grace-minutes:30}") long autoEndGraceMinutes,
+            NotificationService notificationService) {
         this.courseService = courseService;
         this.userService = userService;
         this.enrollmentRepository = enrollmentRepository;
@@ -55,6 +64,7 @@ public class LiveService {
         this.liveKitTokenService = liveKitTokenService;
         this.liveKitRoomClient = liveKitRoomClient;
         this.jsonMapper = jsonMapper;
+        this.notificationService = notificationService;
         this.serverUrl = serverUrl;
         this.autoEndGrace = Duration.ofMinutes(autoEndGraceMinutes);
     }
@@ -93,9 +103,13 @@ public class LiveService {
     public LiveSessionResponse createSession(Long courseId, LiveSessionRequest request, Long userId) {
         Course course = courseService.findOwnedCourse(courseId, userId);
         checkNotInPast(request);
-        LiveSession session = new LiveSession(course, request.title().trim(), request.scheduledAt(),
-                request.durationMinutes());
-        return new LiveSessionResponse(liveSessionRepository.save(session));
+        LiveSession session = liveSessionRepository.save(new LiveSession(course, request.title().trim(),
+                request.scheduledAt(), request.durationMinutes()));
+        notificationService.notifyCourseStudents(course, NotificationType.LIVE_SCHEDULED,
+                "Buổi học trực tuyến \"" + session.getTitle() + "\" của khóa «" + course.getTitle()
+                        + "» được lên lịch lúc " + LIVE_TIME.format(session.getScheduledAt()),
+                NotificationService.learnLink(course, "tab=live"), userId);
+        return new LiveSessionResponse(session);
     }
 
     @Transactional

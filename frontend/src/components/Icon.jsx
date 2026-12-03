@@ -10,8 +10,10 @@ import {
   faArrowUpRightFromSquare,
   faAward,
   faBars,
+  faBell,
   faBookOpen,
   faBrain,
+  faBullhorn,
   faCalendarDays,
   faCheck,
   faChevronDown,
@@ -20,6 +22,7 @@ import {
   faCircleCheck,
   faCircleExclamation,
   faCircleInfo,
+  faCircleQuestion,
   faCirclePlay,
   faCircleXmark,
   faClipboardList,
@@ -93,6 +96,10 @@ const ICONS = {
   // Tai khoan
   user: faUser,
   users: faUsers,
+  // Chuong thong bao (N2) + icon theo loai thong bao
+  bell: faBell,
+  bullhorn: faBullhorn,
+  'circle-question': faCircleQuestion,
   'log-in': faRightToBracket,
   'log-out': faRightFromBracket,
   // Khoa hoc, bai hoc

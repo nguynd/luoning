@@ -9,6 +9,7 @@ import AdminReviewPage from './pages/AdminReviewPage'
 import HomePage from './pages/HomePage'
 import CourseListPage from './pages/CourseListPage'
 import CourseStudentsPage from './pages/CourseStudentsPage'
+import InstructorCommunityPage from './pages/InstructorCommunityPage'
 import ExamPage from './pages/ExamPage'
 import ExamResultPage from './pages/ExamResultPage'
 import ExamConfigPage from './pages/ExamConfigPage'
@@ -16,6 +17,7 @@ import InstructorCourseEditPage from './pages/InstructorCourseEditPage'
 import InstructorDashboardPage from './pages/InstructorDashboardPage'
 import LiveSessionsPage from './pages/LiveSessionsPage'
 import LessonPage from './pages/LessonPage'
+import LearnRedirectPage from './pages/LearnRedirectPage'
 import LoginPage from './pages/LoginPage'
 import MyCoursesPage from './pages/MyCoursesPage'
 import PaymentHistoryPage from './pages/PaymentHistoryPage'
@@ -42,6 +44,8 @@ function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/courses/:courseId" element={<CourseDetailPage />} />
         <Route path="/courses/:courseId/lessons/:lessonId" element={<LessonPage />} />
+        {/* Link trong thong bao: tro toi khoa, trang nay tu chon bai dang hoc (N2) */}
+        <Route path="/courses/:courseId/learn" element={<LearnRedirectPage />} />
 
         {/* Hoc vien da dang ky + giang vien cua khoa (backend kiem tra them; admin khong vao lop) */}
         <Route element={<RequireRole roles={['STUDENT', 'INSTRUCTOR']} />}>
@@ -66,6 +70,9 @@ function App() {
           <Route path="/instructor/courses/:courseId/exams" element={<ExamConfigPage />} />
           <Route path="/instructor/courses/:courseId/students" element={<CourseStudentsPage />} />
           <Route path="/instructor/courses/:courseId/live" element={<LiveSessionsPage />} />
+          {/* key: 2 URL cung 1 component -> chuyen tab thi tao moi, khong giu state cua tab kia */}
+          <Route path="/instructor/courses/:courseId/qna" element={<InstructorCommunityPage key="qna" section="qna" />} />
+          <Route path="/instructor/courses/:courseId/updates" element={<InstructorCommunityPage key="updates" section="updates" />} />
         </Route>
 
         <Route element={<RequireRole roles={['ADMIN']} />}>
