@@ -1,68 +1,40 @@
-import { NavLink } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { secondaryButtonClass } from '../styles'
-import Avatar from './Avatar'
+import { primaryButtonClass, secondaryButtonClass } from '../styles'
 import ExploreMenu from './ExploreMenu'
 import Logo from './Logo'
 import NotificationBell from './NotificationBell'
 import ThemeToggle from './ThemeToggle'
+import UserMenu from './UserMenu'
 
-// Menu theo vai tro: moi vai tro thay dung nhung muc minh dung duoc
-const MENU = {
-  STUDENT: [
-    { to: '/my-courses', label: 'Khóa học của tôi' },
-    { to: '/my-payments', label: 'Lịch sử thanh toán' },
-  ],
-  INSTRUCTOR: [{ to: '/instructor', label: 'Quản lý khóa học' }],
-  ADMIN: [
-    { to: '/admin/reviews', label: 'Duyệt khóa học' },
-    { to: '/admin/users', label: 'Người dùng' },
-  ],
-}
-
-// NavLink tu biet link nao dang mo -> to dam muc hien tai
-function navClass({ isActive }) {
-  return isActive ? 'font-semibold text-teal-700 dark:text-teal-400' : 'hover:underline'
-}
-
+// Header gon (giong Udemy): trai = logo + Kham pha; phai = sang/toi, chuong, avatar.
+// Cac trang theo vai tro (Khoa hoc cua toi, Lich su thanh toan, Duyet khoa hoc...) nam trong menu avatar (UserMenu)
 function Header() {
-  const { user, loading, logout } = useAuth()
+  const { user, loading } = useAuth()
 
   return (
     <header className="border-b border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 p-4">
-        {/* Logo + nut Kham pha dung sat nhau ben trai (giong Udemy) */}
-        <div className="flex items-center gap-4">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:p-4">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-4">
           <Logo />
           <ExploreMenu />
         </div>
 
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <ThemeToggle />
+          {/* loading: dang hoi /me -> chua biet dang nhap hay chua, khong hien gi de khoi nhay nut */}
           {!loading && (user ? (
-            <nav className="flex flex-wrap items-center gap-4">
-              {(MENU[user.role] ?? []).map((item) => (
-                <NavLink key={item.to} className={navClass} to={item.to}>{item.label}</NavLink>
-              ))}
+            <>
               {/* key: doi tai khoan -> chuong moi hoan toan (khong giu so dem cua nguoi truoc) */}
               <NotificationBell key={user.id} />
-              <button className={secondaryButtonClass} type="button" onClick={logout}>Đăng xuất</button>
-            </nav>
+              <UserMenu />
+            </>
           ) : (
-            <nav className="flex items-center gap-4">
-              <NavLink className={navClass} to="/login">Đăng nhập</NavLink>
-              <NavLink className={navClass} to="/register">Đăng ký</NavLink>
-            </nav>
+            <>
+              <Link className={`${secondaryButtonClass} py-2!`} to="/login">Đăng nhập</Link>
+              <Link className={`${primaryButtonClass} py-2! max-sm:hidden`} to="/register">Đăng ký</Link>
+            </>
           ))}
-          {/* Hien ca khi chua dang nhap */}
-          <ThemeToggle />
-          {/* Ngoai cung ben phai: avatar + ten -> trang ho so (doi ten, doi mat khau) */}
-          {!loading && user && (
-            <NavLink className={({ isActive }) => `flex items-center gap-2 rounded-full py-1 pr-3 pl-1 hover:bg-slate-100 dark:hover:bg-slate-700 ${isActive ? 'font-semibold text-teal-700 dark:text-teal-400' : ''}`}
-              to="/profile" title="Hồ sơ của bạn">
-              <Avatar name={user.fullName} className="size-8 text-xs" />
-              <span className="max-w-40 truncate">{user.fullName}</span>
-            </NavLink>
-          )}
         </div>
       </div>
     </header>

@@ -5,6 +5,7 @@ import com.yuddy.luoning.dto.PageResponse;
 import com.yuddy.luoning.entity.Course;
 import com.yuddy.luoning.entity.Notification;
 import com.yuddy.luoning.entity.NotificationType;
+import com.yuddy.luoning.entity.Role;
 import com.yuddy.luoning.exception.ApiException;
 import com.yuddy.luoning.repository.EnrollmentRepository;
 import com.yuddy.luoning.repository.NotificationRepository;
@@ -84,6 +85,36 @@ public class NotificationService {
                         existing -> existing.merge(enrollmentMessage(existing.getGroupCount() + 1, course)),
                         () -> notifyUser(instructorId, NotificationType.NEW_ENROLLMENT, course,
                                 enrollmentMessage(1, course), link));
+    }
+
+    // Giang vien gui duyet -> bao MOI admin, bam vao mo hang cho duyet.
+    // Gui lai (rut ve sua roi gui tiep) ma admin chua doc dong cu -> cap nhat dong cu, khong tao them dong
+    public void notifyCourseSubmitted(Course course) {
+        String message = course.getInstructor().getFullName() + " gửi duyệt khóa «" + course.getTitle() + "»";
+        for (Long adminId : userRepository.findActiveIdsByRole(Role.ADMIN)) {
+            notificationRepository
+                    .findFirstByRecipientIdAndTypeAndCourseIdAndReadFalse(adminId, NotificationType.COURSE_SUBMITTED,
+                            course.getId())
+                    .ifPresentOrElse(
+                            existing -> existing.merge(message),
+                            () -> notifyUser(adminId, NotificationType.COURSE_SUBMITTED, course, message, "/admin/reviews"));
+        }
+    }
+
+    // Ket qua kiem duyet -> giang vien cua khoa; bam vao mo trang quan ly khoa (the Trang thai hien ly do).
+    // Duyet/tu choi xong: thong bao "gui duyet" cua moi admin cho khoa nay coi nhu da xu ly
+    public void notifyReviewResult(Course course, NotificationType type, String reason) {
+        String title = "«" + course.getTitle() + "»";
+        String message = switch (type) {
+            case COURSE_APPROVED -> "Khóa " + title + " đã được duyệt và xuất bản";
+            case COURSE_REJECTED -> "Khóa " + title + " chưa được duyệt: " + reason;
+            case COURSE_TAKEN_DOWN -> "Khóa " + title + " đã bị admin gỡ: " + reason;
+            default -> throw new IllegalArgumentException("Khong phai loai ket qua kiem duyet: " + type);
+        };
+        notifyUser(course.getInstructor().getId(), type, course, message, instructorLink(course, ""));
+        if (type != NotificationType.COURSE_TAKEN_DOWN) {
+            notificationRepository.markReadByCourseAndType(course.getId(), NotificationType.COURSE_SUBMITTED);
+        }
     }
 
     private static String enrollmentMessage(int count, Course course) {

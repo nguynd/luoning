@@ -35,6 +35,16 @@ function takeSnapshot(room, canPublish) {
     screenTrack,
     audioTracks,
     participantCount: room.remoteParticipants.size + 1, // + chinh minh
+    // Danh sach "Nguoi tham gia" (giao dien giang vien). name = ho ten backend dat trong token, identity = "user-<id>"
+    participants: [
+      { id: room.localParticipant.identity, name: room.localParticipant.name, instructor: canPublish, self: true },
+      ...[...room.remoteParticipants.values()].map((participant) => ({
+        id: participant.identity,
+        name: participant.name || participant.identity,
+        instructor: Boolean(participant.permissions?.canPublish),
+        self: false,
+      })),
+    ],
     cameraEnabled: room.localParticipant.isCameraEnabled,
     micEnabled: room.localParticipant.isMicrophoneEnabled,
     screenShareEnabled: room.localParticipant.isScreenShareEnabled,
@@ -42,7 +52,7 @@ function takeSnapshot(room, canPublish) {
 }
 
 const EMPTY = {
-  instructorPresent: false, cameraTrack: null, screenTrack: null, audioTracks: [], participantCount: 0,
+  instructorPresent: false, cameraTrack: null, screenTrack: null, audioTracks: [], participantCount: 0, participants: [],
   cameraEnabled: false, micEnabled: false, screenShareEnabled: false,
 }
 const INITIAL = {

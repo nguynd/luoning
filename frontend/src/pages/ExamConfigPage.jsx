@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import client from '../api/client'
 import ErrorAlert from '../components/ErrorAlert'
 import ExamConfigForm from '../components/ExamConfigForm'
+import Icon from '../components/Icon'
 import InstructorCourseNav from '../components/InstructorCourseNav'
-import { mutedTextClass } from '../styles'
+import { cardClass, mutedTextClass } from '../styles'
 import { isNotFoundError } from '../utils/errors'
 import { parseIdParam } from '../utils/slug'
 import NotFoundPage from './NotFoundPage'
@@ -46,14 +47,9 @@ function ExamConfigPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <InstructorCourseNav course={data.course} />
-      <ul className={`mb-6 list-disc space-y-1 pl-5 text-sm ${mutedTextClass}`}>
-        <li>Đề giữa kỳ lấy câu loại "Giữa kỳ" và "Cả hai"; đề cuối kỳ lấy câu "Cuối kỳ" và "Cả hai".</li>
-        <li>Học viên được làm lại không giới hạn, hệ thống giữ điểm cao nhất; mỗi lượt bốc ngẫu nhiên một đề mới theo số câu từng mức.</li>
-        <li>Đóng đề không ảnh hưởng lượt đang làm dở: học viên vẫn làm tiếp và nộp bài được, chỉ không mở được lượt mới.</li>
-      </ul>
-      <div className="space-y-6">
+    <InstructorCourseNav course={data.course}>
+      {/* 2 de canh nhau tren man hinh rong: so sanh nhanh giua ky / cuoi ky */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {EXAMS.map((exam) => (
           // key theo khoa: doi sang khoa khac thi form tao lai, khong giu state cu
           <ExamConfigForm
@@ -65,7 +61,16 @@ function ExamConfigPage() {
           />
         ))}
       </div>
-    </main>
+
+      <section className={`mt-6 ${cardClass}`}>
+        <h2 className="mb-2 flex items-center gap-2 font-semibold"><Icon name="info" className="text-brand-700 dark:text-brand-400" />Cách đề thi hoạt động</h2>
+        <ul className={`list-disc space-y-1 pl-5 text-sm ${mutedTextClass}`}>
+          <li>Đề giữa kỳ lấy câu loại "Giữa kỳ" và "Cả hai"; đề cuối kỳ lấy câu "Cuối kỳ" và "Cả hai". Thiếu câu thì nhập thêm ở tab <Link className="text-brand-700 hover:underline dark:text-brand-400" to={`/instructor/courses/${courseId}/questions`}>Ngân hàng câu hỏi</Link>.</li>
+          <li>Học viên được làm lại không giới hạn, hệ thống giữ điểm cao nhất; mỗi lượt bốc ngẫu nhiên một đề mới theo số câu từng mức.</li>
+          <li>Đóng đề không ảnh hưởng lượt đang làm dở: học viên vẫn làm tiếp và nộp bài được, chỉ không mở được lượt mới.</li>
+        </ul>
+      </section>
+    </InstructorCourseNav>
   )
 }
 

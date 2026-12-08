@@ -37,6 +37,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query("delete from Notification n where n.occurredAt < :before and (n.read = true or :onlyRead = false)")
     int deleteOlderThan(@Param("before") java.time.Instant before, @Param("onlyRead") boolean onlyRead);
 
+    // Mot admin da xu ly khoa -> thong bao "gui duyet" cua CAC admin khac thanh da doc (khoi bam vao roi thay hang trong)
+    @Modifying
+    @Query("update Notification n set n.read = true where n.course.id = :courseId and n.type = :type and n.read = false")
+    int markReadByCourseAndType(@Param("courseId") Long courseId, @Param("type") NotificationType type);
+
     @Modifying
     @Query("delete from Notification n where n.course.id = :courseId")
     int deleteByCourseId(@Param("courseId") Long courseId);

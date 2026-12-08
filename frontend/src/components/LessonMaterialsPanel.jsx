@@ -3,6 +3,7 @@ import client from '../api/client'
 import { dangerButtonClass, mutedTextClass, secondaryButtonClass } from '../styles'
 import { getErrorMessage } from '../utils/errors'
 import { MAX_MATERIAL_MB, formatFileSize, openMaterial } from '../utils/materials'
+import { useConfirm } from '../context/DialogContext'
 
 const MAX_PER_LESSON = 10 // trung LessonMaterial.MAX_PER_LESSON
 const small = 'px-2 py-1 text-xs'
@@ -10,6 +11,7 @@ const small = 'px-2 py-1 text-xs'
 // Giang vien quan ly tai lieu PDF cua 1 bai (M2), mo ngay duoi dong bai trong LessonManager.
 // onCountChange: bao so tai lieu de dong bai hien "Tai lieu (3)"
 function LessonMaterialsPanel({ courseId, lessonId, onCountChange }) {
+  const confirm = useConfirm()
   const [materials, setMaterials] = useState(null)
   const [error, setError] = useState(null)
   const [percent, setPercent] = useState(null) // dang tai len: 0-100
@@ -56,7 +58,7 @@ function LessonMaterialsPanel({ courseId, lessonId, onCountChange }) {
   }
 
   async function handleDelete(material) {
-    if (!window.confirm(`Xóa tài liệu "${material.title}"?`)) {
+    if (!(await confirm({ title: 'Xóa tài liệu?', message: `"${material.title}" sẽ bị xóa, học viên không tải được nữa.`, confirmLabel: 'Xóa', danger: true }))) {
       return
     }
     setBusyId(material.id)

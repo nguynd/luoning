@@ -51,6 +51,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/api/hello", "/error").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
+                        // Anh dai dien cong khai: <img> khong gui token; hien o hoi dap, danh gia, trang khoa hoc
+                        .requestMatchers(HttpMethod.GET, "/api/users/*/avatar").permitAll()
                         // IPN do server VNPay goi (khong co JWT): bao ve bang chu ky HMAC trong PaymentService
                         .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/ipn").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

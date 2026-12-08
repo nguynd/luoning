@@ -27,6 +27,22 @@ spring:
       max-file-size: 2GB
       max-request-size: 2GB
 
+  # Gui mail qua Gmail (A3). Tai khoan + App Password 16 ky tu nam trong .env (KHONG commit).
+  # Mac dinh rong: thieu bien thi app van chay, chi gui mail that bai (ghi log)
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      # Mang loi / Gmail treo -> bo sau 10 giay, khong giu luong mai
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
 app:
   jwt:
     secret: ${JWT_SECRET}
@@ -39,6 +55,14 @@ app:
     # Tai lieu PDF dinh kem bai giang (M1)
     material-dir: uploads/materials
     material-max-size: 20MB
+  # Quen mat khau (A3): ma 6 so gui qua email
+  password-reset:
+    code-ttl-minutes: 15
+    # Sai qua so lan nay -> ma bi huy, phai xin ma moi
+    max-attempts: 5
+    # Chong spam hop thu: 1 ma / 60 giay, toi da 5 ma / gio cho moi tai khoan
+    resend-cooldown-seconds: 60
+    max-codes-per-hour: 5
   admin:
     email: ${ADMIN_EMAIL}
     password: ${ADMIN_PASSWORD}

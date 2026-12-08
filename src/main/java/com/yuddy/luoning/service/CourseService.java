@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -29,6 +30,7 @@ import com.yuddy.luoning.entity.Category;
 import com.yuddy.luoning.entity.Course;
 import com.yuddy.luoning.entity.CourseStatus;
 import com.yuddy.luoning.entity.Lesson;
+import com.yuddy.luoning.entity.NotificationType;
 import com.yuddy.luoning.entity.Role;
 import com.yuddy.luoning.entity.User;
 import com.yuddy.luoning.exception.ApiException;
@@ -69,6 +71,7 @@ public class CourseService {
     private final long featuredMinReviews;
     private final LessonMaterialRepository materialRepository;
     private final MaterialStorageService materialStorageService;
+    private final NotificationService notificationService;
 
     public CourseService(CourseRepository courseRepository,
             UserService userService,
@@ -87,8 +90,10 @@ public class CourseService {
             CourseAnswerRepository courseAnswerRepository,
             CourseAnnouncementRepository courseAnnouncementRepository,
             NotificationRepository notificationRepository,
+            NotificationService notificationService,
             @Value("${app.featured.min-reviews:3}") long featuredMinReviews) {
         this.courseRepository = courseRepository;
+        this.notificationService = notificationService;
         this.userService = userService;
         this.lessonRepository = lessonRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -311,6 +316,7 @@ public class CourseService {
             }
             course.setSubmittedAt(Instant.now());
             course.setRejectionReason(null); // gui lai sau khi sua -> xoa ly do cu
+            notificationService.notifyCourseSubmitted(course); // chuong cua admin
         }
 
         course.setStatus(newStatus);
@@ -318,6 +324,18 @@ public class CourseService {
     }
 
     // ===== Admin kiem duyet =====
+
+    // Trang quan ly khoa hoc cua admin: moi trang thai, moi nhat truoc, kem thong ke hoc vien / danh gia
+    @Transactional(readOnly = true)
+    public PageResponse<CourseResponse> getAllCoursesForAdmin(CourseStatus status, String query, int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 50), Sort.by(Sort.Direction.DESC, "id"));
+        String keyword = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        // Escape bang "!" giong tim nguoi dung: "a_b" tim dung chu "a_b", khong de "_" thanh ky tu dai dien
+        String pattern = "%" + keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        Page<Course> courses = courseRepository.adminSearch(status, pattern, pageable);
+        Map<Long, CourseStats> stats = loadStats(courses.map(Course::getId).getContent());
+        return new PageResponse<>(courses.map(course -> new CourseResponse(course, stats.get(course.getId()))));
+    }
 
     @Transactional(readOnly = true)
     public PageResponse<CourseResponse> getPendingCourses(int page, int size) {
@@ -332,6 +350,7 @@ public class CourseService {
         Course course = findPendingCourse(id);
         course.setStatus(CourseStatus.PUBLISHED);
         course.setRejectionReason(null);
+        notificationService.notifyReviewResult(course, NotificationType.COURSE_APPROVED, null);
         return new CourseResponse(course);
     }
 
@@ -341,6 +360,7 @@ public class CourseService {
         // Tra ve nhap kem ly do: giang vien sua xong gui duyet lai
         course.setStatus(CourseStatus.DRAFT);
         course.setRejectionReason(reason.trim());
+        notificationService.notifyReviewResult(course, NotificationType.COURSE_REJECTED, reason.trim());
         return new CourseResponse(course);
     }
 
@@ -355,6 +375,7 @@ public class CourseService {
         }
         course.setStatus(CourseStatus.ARCHIVED);
         course.setRejectionReason(reason.trim());
+        notificationService.notifyReviewResult(course, NotificationType.COURSE_TAKEN_DOWN, reason.trim());
         return new CourseResponse(course);
     }
 

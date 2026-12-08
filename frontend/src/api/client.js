@@ -1,8 +1,12 @@
 import axios from 'axios'
 
-// Moi request goi API deu dung chung cau hinh nay
+// Moi request goi API deu dung chung cau hinh nay.
+// Duong dan TUONG DOI "/api": goi ve chinh dia chi dang mo trang.
+// - Dev: Vite chuyen tiep /api sang backend 8080 (vite.config.js)
+// - Docker / server: Nginx chuyen tiep /api sang container backend
+// -> khong ghi cung "localhost:8080", mo tu may nao / ten mien nao cung dung
 const client = axios.create({
-  baseURL: 'http://localhost:8080/api',
+  baseURL: '/api',
 })
 
 // Tu gan token vao moi request neu da dang nhap

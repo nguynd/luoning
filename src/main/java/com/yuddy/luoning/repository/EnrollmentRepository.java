@@ -45,4 +45,13 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     // JOIN san user de lay ten/email ma khong bi N+1
     @EntityGraph(attributePaths = "user")
     Page<Enrollment> findByCourseId(Long courseId, Pageable pageable);
+
+    // Giang vien tim hoc vien trong khoa theo ten / email. pattern da "%...%" va escape o service
+    @EntityGraph(attributePaths = "user")
+    @Query("""
+            select e from Enrollment e
+            where e.course.id = :courseId
+              and (lower(e.user.email) like :pattern escape '!' or lower(e.user.fullName) like :pattern escape '!')
+            """)
+    Page<Enrollment> searchByCourseId(@Param("courseId") Long courseId, @Param("pattern") String pattern, Pageable pageable);
 }

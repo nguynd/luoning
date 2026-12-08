@@ -1,0 +1,13 @@
+# Chi gui cho Docker nhung gi can de build backend (pom, mvnw, src).
+# Loai bo: file nang (video), bi mat (.env), va phan frontend (co Dockerfile rieng)
+.env
+.git
+target
+uploads
+seed-videos
+frontend
+docs
+*.log
+.idea
+.vscode
+demo

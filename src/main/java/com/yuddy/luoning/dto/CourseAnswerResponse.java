@@ -10,11 +10,12 @@ public record CourseAnswerResponse(
         String body,
         Long authorId,
         String authorName,
+        String authorAvatarUrl,
         boolean authorIsInstructor,
         Instant createdAt) {
 
     public CourseAnswerResponse(CourseAnswer a, Long instructorId) {
         this(a.getId(), a.getBody(), a.getAuthor().getId(), a.getAuthor().getFullName(),
-                a.getAuthor().getId().equals(instructorId), a.getCreatedAt());
+                UserResponse.avatarUrl(a.getAuthor()), a.getAuthor().getId().equals(instructorId), a.getCreatedAt());
     }
 }

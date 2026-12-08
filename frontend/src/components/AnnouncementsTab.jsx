@@ -5,6 +5,7 @@ import { getErrorMessage } from '../utils/errors'
 import { formatTimeAgo } from '../utils/format'
 import Avatar from './Avatar'
 import Icon from './Icon'
+import { useConfirm } from '../context/DialogContext'
 
 const PAGE_SIZE = 5
 const MAX_TITLE = 200 // trung CourseAnnouncement.MAX_TITLE_LENGTH
@@ -57,6 +58,7 @@ function AnnouncementForm({ initial, onSubmit, onCancel }) {
 // Ten "Cap nhat" (khong phai "Thong bao") de khong nham voi chuong thong bao tren header.
 // isModerator: giang vien cua khoa / admin -> duoc dang, sua, xoa
 function AnnouncementsTab({ courseId, isModerator }) {
+  const confirm = useConfirm()
   const [state, setState] = useState({ courseId: null, items: [], page: 0, hasMore: false })
   const [error, setError] = useState(null)
   const [creating, setCreating] = useState(false)
@@ -113,7 +115,7 @@ function AnnouncementsTab({ courseId, isModerator }) {
   }
 
   async function remove(item) {
-    if (!window.confirm(`Xóa bản cập nhật "${item.title}"?`)) {
+    if (!(await confirm({ title: 'Xóa bản cập nhật?', message: `"${item.title}" sẽ bị xóa khỏi tab Cập nhật của học viên.`, confirmLabel: 'Xóa', danger: true }))) {
       return
     }
     try {
@@ -152,7 +154,7 @@ function AnnouncementsTab({ courseId, isModerator }) {
           ) : (
             <article key={item.id} className="py-8">
               <header className="flex items-center gap-3">
-                <Avatar name={item.authorName} className="size-11 text-sm" />
+                <Avatar name={item.authorName} src={item.authorAvatarUrl} className="size-11 text-sm" />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-brand-700 dark:text-brand-400">{item.authorName}</p>
                   <p className={`text-sm ${mutedTextClass}`}>

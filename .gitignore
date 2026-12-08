@@ -41,3 +41,6 @@ frontend/public/*.mp4
 
 # Video mau de upload vao bai giang (file lon, khong dua len git)
 seed-videos/
+
+# Video demo sinh tự động
+demo/out/

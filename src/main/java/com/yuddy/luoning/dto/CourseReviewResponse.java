@@ -9,13 +9,15 @@ public record CourseReviewResponse(
         Long id,
         Long userId,
         String reviewerName,
+        String reviewerAvatarUrl,
         int rating,
         String comment,
         Instant createdAt,
         Instant updatedAt) {
 
     public CourseReviewResponse(CourseReview r) {
-        this(r.getId(), r.getUser().getId(), r.getUser().getFullName(), r.getRating(), r.getComment(),
+        this(r.getId(), r.getUser().getId(), r.getUser().getFullName(),
+                UserResponse.avatarUrl(r.getUser()), r.getRating(), r.getComment(),
                 r.getCreatedAt(), r.getUpdatedAt());
     }
 }

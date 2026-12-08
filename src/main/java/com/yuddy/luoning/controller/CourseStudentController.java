@@ -20,12 +20,13 @@ public class CourseStudentController {
         this.courseStudentService = courseStudentService;
     }
 
-    // GET /api/courses/6/students?page=0&size=20 (chi giang vien cua khoa)
+    // GET /api/courses/6/students?q=an&page=0&size=20 (chi giang vien cua khoa; q tim theo ten / email)
     @GetMapping("/api/courses/{courseId}/students")
     public PageResponse<CourseStudentResponse> getStudents(@PathVariable Long courseId,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal Jwt jwt) {
-        return courseStudentService.getStudents(courseId, page, size, CurrentUser.id(jwt));
+        return courseStudentService.getStudents(courseId, q, page, size, CurrentUser.id(jwt));
     }
 }

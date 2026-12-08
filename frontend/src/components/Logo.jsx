@@ -6,7 +6,7 @@ function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2" aria-label="Luoning, về trang chủ">
       <EelMascot className="h-10 w-auto" />
-      <span className="font-display text-xl font-extrabold tracking-tight text-brand-700 dark:text-brand-400">
+      <span className="max-sm:hidden font-display text-xl font-extrabold tracking-tight text-brand-700 dark:text-brand-400">
         Luoning
       </span>
     </Link>

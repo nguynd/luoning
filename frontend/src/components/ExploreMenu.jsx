@@ -45,7 +45,7 @@ function ExploreMenu() {
         aria-expanded={open}
         aria-haspopup="true"
         onClick={() => setOpen((value) => !value)}
-        className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-2 font-medium transition ${open
+        className={`flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-2 font-medium whitespace-nowrap sm:px-3 transition ${open
           ? 'bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300'
           : 'hover:bg-slate-100 dark:hover:bg-slate-700'}`}
       >

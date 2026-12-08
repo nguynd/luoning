@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import client from '../api/client'
 import AnnouncementsTab from '../components/AnnouncementsTab'
 import ErrorAlert from '../components/ErrorAlert'
+import Icon from '../components/Icon'
 import InstructorCourseNav from '../components/InstructorCourseNav'
 import QnaTab from '../components/QnaTab'
 import { useAuth } from '../context/AuthContext'
@@ -48,17 +49,37 @@ function InstructorCommunityPage({ section }) {
   const isModerator = user?.id === data.course.instructorId || user?.role === 'ADMIN'
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <InstructorCourseNav course={data.course} />
-      <section className={cardClass}>
-        {/* Cot giua 3xl giong tab o trang hoc: doc de, khong trai dai het man hinh */}
-        <div className="mx-auto max-w-3xl">
+    <InstructorCourseNav course={data.course}>
+      {/* Cot noi dung + cot goi y ben phai: khong de 1 khung trang rong voi noi dung bi bo o giua */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <section className={cardClass}>
           {section === 'qna'
             ? <QnaTab courseId={courseId} lessons={data.lessons} user={user} isModerator={isModerator} />
             : <AnnouncementsTab courseId={courseId} isModerator={isModerator} />}
-        </div>
-      </section>
-    </main>
+        </section>
+        <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+          <div className={cardClass}>
+            <h2 className="mb-2 flex items-center gap-2 font-semibold">
+              <Icon name={section === 'qna' ? 'circle-question' : 'bullhorn'} className="text-brand-700 dark:text-brand-400" />
+              {section === 'qna' ? 'Hỏi đáp' : 'Cập nhật'}
+            </h2>
+            {section === 'qna' ? (
+              <ul className={`list-disc space-y-1.5 pl-5 text-sm ${mutedTextClass}`}>
+                <li>Lọc <strong>"Chưa có trả lời"</strong> để xem câu nào đang chờ bạn.</li>
+                <li>Câu trả lời của bạn có nhãn <strong>Giảng viên</strong>; người hỏi nhận thông báo chuông.</li>
+                <li>Đánh dấu <strong>Đã giải đáp</strong> để học viên khác tìm được câu trả lời đúng.</li>
+              </ul>
+            ) : (
+              <ul className={`list-disc space-y-1.5 pl-5 text-sm ${mutedTextClass}`}>
+                <li>Mỗi cập nhật gửi thông báo chuông tới <strong>{data.course.stats?.studentCount ?? 0} học viên</strong> của khóa.</li>
+                <li>Dùng để báo lịch live, tài liệu mới, thay đổi nội dung...</li>
+                <li>Học viên xem lại ở tab Cập nhật trong trang học.</li>
+              </ul>
+            )}
+          </div>
+        </aside>
+      </div>
+    </InstructorCourseNav>
   )
 }
 

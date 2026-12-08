@@ -5,6 +5,7 @@ import { getErrorMessage } from '../utils/errors'
 import { formatDate } from '../utils/format'
 import Avatar from './Avatar'
 import StarRating from './StarRating'
+import { useConfirm } from '../context/DialogContext'
 
 const PAGE_SIZE = 10
 const MAX_COMMENT = 1000 // trung CourseReview.MAX_COMMENT_LENGTH
@@ -39,6 +40,7 @@ function StarPicker({ value, onChange }) {
 
 // Form danh gia cua hoc vien da dang ky: tao moi / sua / xoa
 function MyReviewForm({ courseId, onChanged }) {
+  const confirm = useConfirm()
   const [loaded, setLoaded] = useState(false)
   const [existing, setExisting] = useState(null) // danh gia da luu (null = chua danh gia)
   const [editing, setEditing] = useState(false)
@@ -86,7 +88,7 @@ function MyReviewForm({ courseId, onChanged }) {
   }
 
   async function handleDelete() {
-    if (!window.confirm('Xóa đánh giá của bạn?')) {
+    if (!(await confirm({ title: 'Xóa đánh giá của bạn?', message: 'Bạn có thể viết lại đánh giá mới bất cứ lúc nào.', confirmLabel: 'Xóa', danger: true }))) {
       return
     }
     setBusy(true)
@@ -238,7 +240,7 @@ function CourseReviewsSection({ courseId, canReview, bare = false }) {
       <ul className="divide-y divide-slate-200 dark:divide-slate-700">
         {reviews.map((review) => (
           <li key={review.id} className="flex gap-4 py-5">
-            <Avatar name={review.reviewerName} />
+            <Avatar name={review.reviewerName} src={review.reviewerAvatarUrl} />
             <div className="min-w-0">
               <p className="font-semibold">{review.reviewerName}</p>
               <div className="flex flex-wrap items-center gap-x-2">

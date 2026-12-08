@@ -1,7 +1,13 @@
 import { useState } from 'react'
-import { inputClass, primaryButtonClass, secondaryButtonClass } from '../styles'
+import { inputClass, mutedTextClass, primaryButtonClass, secondaryButtonClass } from '../styles'
 import { toLocalInputValue } from '../utils/format'
 import ErrorAlert from './ErrorAlert'
+
+// "12:00 ngày 07/12"
+function formatEnd(date) {
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${pad(date.getHours())}:${pad(date.getMinutes())} ngày ${pad(date.getDate())}/${pad(date.getMonth() + 1)}`
+}
 
 // Mac dinh: dau gio tiep theo, 60 phut
 function defaultValues() {
@@ -17,6 +23,13 @@ function LiveSessionForm({ initial, submitLabel, onSubmit, onCancel }) {
     : defaultValues())
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
+
+  // Gio ket thuc du kien = bat dau + thoi luong: giang vien khoi tu cong nham
+  const start = new Date(form.scheduledAt)
+  const minutes = Number(form.durationMinutes)
+  const endPreview = !Number.isNaN(start.getTime()) && minutes > 0
+    ? formatEnd(new Date(start.getTime() + minutes * 60000))
+    : null
 
   function setField(name, value) {
     setForm((prev) => ({ ...prev, [name]: value }))
@@ -58,6 +71,9 @@ function LiveSessionForm({ initial, submitLabel, onSubmit, onCancel }) {
             onChange={(event) => setField('durationMinutes', event.target.value)} />
         </label>
       </div>
+      {endPreview && (
+        <p className={`text-sm ${mutedTextClass}`}>Dự kiến kết thúc lúc <strong>{endPreview}</strong>. Phòng tự đóng sau giờ này 30 phút nếu bạn quên bấm Kết thúc.</p>
+      )}
       <ErrorAlert error={error} fallback="Không lưu được buổi học" />
       <div className="flex gap-3">
         <button className={primaryButtonClass} type="submit" disabled={saving}>

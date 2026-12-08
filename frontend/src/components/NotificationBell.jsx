@@ -16,6 +16,10 @@ const TYPE_ICONS = {
   LIVE_SCHEDULED: 'video',
   NEW_QUESTION: 'circle-question',
   NEW_ENROLLMENT: 'users',
+  COURSE_SUBMITTED: 'shield-check',
+  COURSE_APPROVED: 'success',
+  COURSE_REJECTED: 'failed',
+  COURSE_TAKEN_DOWN: 'warning',
 }
 
 // Chuong thong bao tren header (N2). Header gan key = user.id -> dang xuat / doi tai khoan thi tao moi,

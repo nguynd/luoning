@@ -1,19 +1,104 @@
-# LiveKit server cho lop hoc truc tuyen (WebRTC SFU)
-# Chay:  docker compose up -d      Dung:  docker compose down
+# Toan bo he thong Luoning trong Docker.
+#   Chay:              docker compose up -d --build
+#   Chay kem ngrok:    docker compose --profile ngrok up -d --build   (can cho VNPay goi IPN tu Internet)
+#   Dung:              docker compose down          (du lieu DB va file uploads van con)
+#   Xem log backend:   docker compose logs -f backend
+# Mo trang: http://localhost (hoac http://localhost:<WEB_PORT> neu doi cong)
+#
+# Bien moi truong lay tu file .env canh file nay (KHONG commit .env):
+#   DB_PASSWORD, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, LIVEKIT_API_KEY, LIVEKIT_API_SECRET,
+#   VNPAY_TMN_CODE, VNPAY_HASH_SECRET, MAIL_USERNAME, MAIL_PASSWORD, NGROK_AUTHTOKEN
+# Tuy chon: WEB_PORT (mac dinh 80), PUBLIC_URL (mac dinh http://localhost), NGROK_DOMAIN
+name: luoning
+
 services:
+  # ---------- Co so du lieu ----------
+  db:
+    # Cung ban 18 voi PostgreSQL dang cai tren Windows -> pg_dump / pg_restore qua lai khong lech phien ban
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: luoning
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      # Du lieu nam trong volume rieng: xoa / tao lai container khong mat du lieu
+      # (PostgreSQL 18 luu o /var/lib/postgresql/18/docker, gan ca thu muc cha)
+      - db-data:/var/lib/postgresql
+    ports:
+      # Chi mo cho chinh may nay (127.0.0.1), cong 5433 de khong dung PostgreSQL 5432 cua Windows.
+      # Dung de nap du lieu (pg_restore) hoac xem bang pgAdmin / DBeaver
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d luoning"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # ---------- Backend Spring Boot ----------
+  backend:
+    build: .
+    env_file: .env
+    environment:
+      # "db" la ten service o tren: Docker tu phan giai ten -> dia chi container
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/luoning
+      SPRING_JPA_SHOW_SQL: "false"
+      # Rong -> link video la duong dan tuong doi (/api/...): chay dung du mo bang localhost, IP LAN hay ten mien
+      APP_PUBLIC_BASE_URL: ""
+      # VNPay chuyen trinh duyet ve day sau khi thanh toan (phai la dia chi day du)
+      APP_VNPAY_RETURN_URL: ${PUBLIC_URL:-http://localhost}/payment/result
+      # Trinh duyet ket noi LiveKit qua dia chi nay; Spring goi API quan tri LiveKit qua mang noi bo
+      APP_LIVEKIT_URL: ${LIVEKIT_PUBLIC_URL:-ws://localhost:7880}
+      APP_LIVEKIT_API_URL: http://livekit:7880
+    volumes:
+      # Video, anh, PDF nam tren o dia that cua may (thu muc uploads canh file nay), khong nam trong container
+      - ./uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      livekit:
+        condition: service_started
+    restart: unless-stopped
+
+  # ---------- Frontend (Nginx: trang React + chuyen tiep /api) ----------
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-80}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ---------- LiveKit: may chu WebRTC cho lop hoc truc tuyen ----------
   livekit:
     # Ghim phien ban: "latest" co the doi bat ngo giua cac lan cai
     image: livekit/livekit-server:v1.13.11
-    container_name: luoning-livekit
-    # --dev: che do phat trien (log chi tiet, cau hinh mang don gian)
-    # --node-ip: dia chi trinh duyet dung de gui video toi; may nay -> 127.0.0.1
-    command: --dev --bind 0.0.0.0 --node-ip 127.0.0.1
+    # --dev: log chi tiet, cau hinh mang don gian.
+    # --node-ip: dia chi trinh duyet dung de gui video toi; chay tren may nay -> 127.0.0.1
+    command: --dev --bind 0.0.0.0 --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
     environment:
-      # Docker Compose tu doc file .env canh file nay -> cung key/secret voi Spring Boot.
-      # Co key rieng thi LiveKit khong dung key mac dinh "devkey"/"secret" nua.
+      # Cung key/secret voi Spring Boot (lay tu .env)
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
     ports:
       - "7880:7880"     # HTTP + WebSocket signaling (trinh duyet ket noi vao day)
       - "7881:7881"     # WebRTC qua TCP (du phong khi UDP bi chan)
       - "7882:7882/udp" # WebRTC qua UDP (duong chinh truyen video)
     restart: unless-stopped
+
+  # ---------- ngrok: mo trang ra Internet (VNPay goi IPN vao /api/payments/vnpay/ipn) ----------
+  # Chi chay khi them "--profile ngrok": len server that (co IP / ten mien rieng) thi khong can
+  ngrok:
+    image: ngrok/ngrok:3-alpine
+    profiles: ["ngrok"]
+    command: http --url=${NGROK_DOMAIN} web:80
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+    ports:
+      # Trang theo doi request (xem IPN cua VNPay): http://localhost:4040
+      - "127.0.0.1:4040:4040"
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  db-data:

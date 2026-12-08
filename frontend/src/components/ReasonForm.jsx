@@ -4,14 +4,15 @@ import { dangerButtonClass, inputClass, secondaryButtonClass } from '../styles'
 // Nut hanh dong can ly do (tu choi duyet, go khoa vi pham).
 // Bam nut -> mo o nhap ly do -> xac nhan. Mo them 1 buoc de admin khong bam nham.
 // onSubmit(reason) tra ve Promise: loi thi giu nguyen o nhap (khong mat chu da go)
-function ReasonForm({ buttonLabel, confirmLabel, placeholder, onSubmit }) {
+// buttonClassName: chinh them nut mo (vd cao bang cac nut ben canh)
+function ReasonForm({ buttonLabel, confirmLabel, placeholder, onSubmit, buttonClassName = '' }) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   if (!open) {
     return (
-      <button className={dangerButtonClass} type="button" onClick={() => setOpen(true)}>
+      <button className={`${dangerButtonClass} ${buttonClassName}`} type="button" onClick={() => setOpen(true)}>
         {buttonLabel}
       </button>
     )

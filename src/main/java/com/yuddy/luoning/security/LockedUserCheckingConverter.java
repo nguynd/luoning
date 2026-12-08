@@ -13,7 +13,10 @@ import org.springframework.security.oauth2.jwt.Jwt;
 // Chay sau khi token da dung chu ky va con han: hoi DB (1 truy van, 2 cot) xem
 // - user co bi khoa khong
 // - token co duoc cap TRUOC lan doi mat khau gan nhat khong (doi mat khau = dang xuat moi phien cu)
+// Hop le -> cap nhat "lan cuoi hoat dong" (cho dashboard admin)
 public class LockedUserCheckingConverter implements Converter<Jwt, AbstractAuthenticationToken> {
+
+    private static final java.time.Duration ACTIVE_WRITE_INTERVAL = java.time.Duration.ofMinutes(5);
 
     private final Converter<Jwt, AbstractAuthenticationToken> delegate;
     private final UserRepository userRepository;
@@ -38,6 +41,13 @@ public class LockedUserCheckingConverter implements Converter<Jwt, AbstractAuthe
         Instant issuedAt = jwt.getIssuedAt();
         if (changedAt != null && issuedAt != null && issuedAt.isBefore(changedAt.truncatedTo(ChronoUnit.SECONDS))) {
             throw new CredentialsExpiredException("Mat khau da duoc doi, vui long dang nhap lai");
+        }
+        // Ghi "lan cuoi hoat dong" toi da 5 phut 1 lan: trang hoc goi API lien tuc (tien do, chuong) ->
+        // neu ghi moi request thi moi request them 1 cau UPDATE. Sai so 5 phut khong anh huong thong ke 24h
+        Instant now = Instant.now();
+        Instant lastActive = session.getLastActiveAt();
+        if (lastActive == null || lastActive.isBefore(now.minus(ACTIVE_WRITE_INTERVAL))) {
+            userRepository.touchLastActive(CurrentUser.id(jwt), now);
         }
         return delegate.convert(jwt);
     }

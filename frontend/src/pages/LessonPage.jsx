@@ -125,9 +125,12 @@ function OverviewTab({ course, lessons }) {
 
       <InfoRow label="Giảng viên">
         <div className="flex items-center gap-3">
-          <Avatar name={course.instructorName} className="size-12 text-base" />
+          <Avatar name={course.instructorName} src={course.instructorAvatarUrl} className="size-12 text-base" />
           <p className="font-semibold">{course.instructorName}</p>
         </div>
+        {course.instructorBio && (
+          <p className={`mt-3 whitespace-pre-line wrap-anywhere text-sm ${mutedTextClass}`}>{course.instructorBio}</p>
+        )}
       </InfoRow>
     </div>
   )

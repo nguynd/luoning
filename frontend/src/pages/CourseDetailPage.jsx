@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import client from '../api/client'
+import Avatar from '../components/Avatar'
 import CourseThumbnail from '../components/CourseThumbnail'
 import CourseExamsSection from '../components/CourseExamsSection'
 import CourseReviewsSection from '../components/CourseReviewsSection'
 import ErrorAlert from '../components/ErrorAlert'
+import Icon from '../components/Icon'
 import LiveScheduleSection from '../components/LiveScheduleSection'
 import LessonMaterialsDropdown from '../components/LessonMaterialsDropdown'
 import ProgressBar from '../components/ProgressBar'
 import ReasonForm from '../components/ReasonForm'
 import StarRating from '../components/StarRating'
 import { useAuth } from '../context/AuthContext'
-import { cardClass, mutedTextClass, primaryButtonClass } from '../styles'
+import { cardClass, mutedTextClass, primaryButtonClass, secondaryButtonClass } from '../styles'
 import { lastCourseListUrl } from '../utils/courseListUrl'
 import { isNotFoundError } from '../utils/errors'
 import { STATUS_LABELS } from '../utils/courseStatus'
@@ -172,6 +174,8 @@ function CourseDetailPage() {
   // Bai xem thu dau tien dong vai "video gioi thieu" khi bam vao anh bia
   const introLesson = lessons.find((lesson) => lesson.preview)
   const firstLesson = lessons[0]
+  // Admin dang duyet / giang vien: khong co bai xem thu van bam anh bia de mo bai 1
+  const reviewLesson = (isAdmin || isOwner) && !introLesson ? firstLesson : null
 
   function renderAction() {
     if (authLoading) {
@@ -189,7 +193,7 @@ function CourseDetailPage() {
       return (
         <>
           <p className="mb-3 font-semibold text-teal-700 dark:text-teal-400">Bạn là giảng viên của khóa học này</p>
-          <Link className={`block text-center ${primaryButtonClass}`} to="/instructor">Quản lý khóa học</Link>
+          <Link className={`block text-center ${primaryButtonClass}`} to={`/instructor/courses/${course.id}`}>Quản lý khóa học</Link>
         </>
       )
     }
@@ -249,7 +253,16 @@ function CourseDetailPage() {
   // Admin: go khoa vi pham dang xuat ban. Khoa cho duyet thi duyet o trang /admin/reviews
   function renderAdminAction() {
     if (course.status === 'PENDING_REVIEW') {
-      return <Link className={`block text-center ${primaryButtonClass}`} to="/admin/reviews">Về trang duyệt</Link>
+      return (
+        <div className="space-y-2">
+          {firstLesson && (
+            <Link className={`block text-center ${primaryButtonClass}`} to={`${basePath}/lessons/${firstLesson.id}`}>
+              <Icon name="play-circle" className="mr-1.5" />Xem bài giảng để duyệt
+            </Link>
+          )}
+          <Link className={`block text-center ${secondaryButtonClass} py-2.5!`} to="/admin/reviews">Về trang duyệt</Link>
+        </div>
+      )
     }
     if (course.status !== 'PUBLISHED') {
       return null
@@ -311,12 +324,12 @@ function CourseDetailPage() {
         {/* ===== Cot phai: anh bia + gia + nut (mobile: nam tren noi dung) ===== */}
         <aside className="lg:order-2">
           <div className={`overflow-hidden p-0! lg:sticky lg:top-4 ${cardClass}`}>
-            {introLesson ? (
-              <Link className="group relative block" to={`${basePath}/lessons/${introLesson.id}`}>
+            {introLesson || reviewLesson ? (
+              <Link className="group relative block" to={`${basePath}/lessons/${(introLesson ?? reviewLesson).id}`}>
                 <CourseThumbnail url={course.thumbnailUrl} title={course.title} category={course.category} eager />
                 <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 text-white transition group-hover:bg-black/55">
                   <span className="flex size-14 items-center justify-center rounded-full bg-white text-2xl text-slate-900">▶</span>
-                  <span className="font-semibold">Xem giới thiệu khóa học</span>
+                  <span className="font-semibold">{introLesson ? 'Xem giới thiệu khóa học' : 'Xem bài 1'}</span>
                 </span>
               </Link>
             ) : (
@@ -370,8 +383,11 @@ function CourseDetailPage() {
                     <div className="flex items-center justify-between gap-4">
                     <span className="min-w-0 wrap-anywhere">
                       <span className={`mr-3 ${mutedTextClass}`}>{lesson.orderIndex}.</span>
+                      {/* Mo duoc -> icon play + chu mau link: nhin la biet bam vao xem duoc (truoc chi gach chan khi re chuot) */}
                       {open ? (
-                        <Link className="hover:underline" to={`${basePath}/lessons/${lesson.id}`}>{lesson.title}</Link>
+                        <Link className="text-teal-700 hover:underline dark:text-teal-400" to={`${basePath}/lessons/${lesson.id}`}>
+                          <Icon name="play-circle" className="mr-1.5" />{lesson.title}
+                        </Link>
                       ) : (
                         lesson.title
                       )}
@@ -410,6 +426,17 @@ function CourseDetailPage() {
               <BulletList items={course.targetAudience} />
             </Section>
           )}
+
+          {/* Giong Udemy: gioi thieu giang vien ngay truoc phan danh gia (P3) */}
+          <Section title="Giảng viên">
+            <div className="flex items-center gap-4">
+              <Avatar name={course.instructorName} src={course.instructorAvatarUrl} className="size-20 text-2xl" />
+              <p className="text-lg font-semibold">{course.instructorName}</p>
+            </div>
+            {course.instructorBio && (
+              <p className="mt-4 whitespace-pre-line wrap-anywhere">{course.instructorBio}</p>
+            )}
+          </Section>
 
           {/* Ai cung xem duoc danh gia; chi hoc vien da dang ky moi viet duoc */}
           <CourseReviewsSection courseId={course.id} canReview={enrolled} />

@@ -19,7 +19,7 @@ Cập nhật lần cuối: 19/11/2026.
 - **JPQL bulk delete không cho nối bảng ngầm** kiểu `m.session.course.id`, nên phải dùng truy vấn con `where m.session.id in (select s.id ...)`.
 - **`ddl-auto: update` chỉ thêm, không bao giờ sửa hay xóa:**
   - Không xóa cột hay ràng buộc unique cũ. Ví dụ ở bước 5.7b phải tự xóa unique `(enrollment_id, exam_type)` bằng SQL.
-  - **Không cập nhật CHECK constraint của enum.** Hibernate 6 tạo `CHECK (category IN (...))`. Thêm giá trị mới vào enum mà không sửa constraint thì mọi INSERT/UPDATE với giá trị mới đều bị 409. Constraint hiện có: `courses_category_check`, `courses_status_check`.
+  - **Không cập nhật CHECK constraint của enum.** Hibernate 6 tạo `CHECK (category IN (...))`. Thêm giá trị mới vào enum mà không sửa constraint thì mọi INSERT/UPDATE với giá trị mới đều bị 409. Constraint hiện có: `courses_category_check`, `courses_status_check`. Ngày 07/12 đã sửa tay `notifications_type_check` để thêm `COURSE_SUBMITTED` (drop rồi add lại constraint với đủ 6 giá trị). Khi deploy lên máy mới thì bảng được tạo mới nên đã có sẵn giá trị này.
   - Thêm cột `NOT NULL` vào bảng đã có dữ liệu thì **bắt buộc** có `@ColumnDefault`. Thiếu nó thì PostgreSQL từ chối thêm cột, Hibernate chỉ ghi cảnh báo, và app lỗi khi truy vấn bảng đó.
   - Cách chuẩn trong dự án thật là dùng **Flyway** (hướng phát triển).
 - **Enum luôn dùng `EnumType.STRING`**, không dùng `ORDINAL`. Chèn một giá trị vào giữa enum sẽ làm dữ liệu cũ **sai nghĩa mà không báo lỗi gì**.
@@ -1038,6 +1038,203 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Bạn trả lời: chạy lúc 10 giờ sáng, đúng giờ cao điểm, thay vì 3 giờ sáng thấp điểm.
 - Đáp án: đúng ✅. 03:00 UTC = 10:00 giờ Việt Nam (UTC+7). Không có `zone`, cron dùng **múi giờ của máy chủ**: chạy trên máy dev (giờ VN) thì đúng, deploy lên cloud (thường UTC) thì lệch 7 tiếng mà không ai để ý. Cùng loại lỗi với `toISOString()` trong ô nhập giờ (lệch 7 tiếng) và giờ live trong câu thông báo (đã định dạng theo `Asia/Ho_Chi_Minh`).
 
+**174. Sai mật khẩu hiện tại: vì sao backend trả 400 chứ không phải 401?**
+- Bạn trả lời: 401 làm người dùng bị đăng xuất ngay; interceptor ở FE coi 401 là hết phiên nên xóa token. Trả 400 thì báo lỗi ngay tại form mà vẫn giữ phiên.
+- Đáp án: đúng ✅. Chỉnh một chi tiết: Axios **không mặc định** làm vậy. Quy ước "401 → xóa token, phát `auth:expired`" là **interceptor mình tự viết** trong `api/client.js`. Ý nghĩa chuẩn của HTTP: **401 = "tôi không biết bạn là ai"** (token thiếu/hết hạn/bị thu hồi). Còn ở đây token vẫn hợp lệ, chỉ có **dữ liệu trong form sai** nên là 400.
+
+**175. So `iat` với `passwordChangedAt`: vì sao phải cắt `passwordChangedAt` về giây?**
+- Bạn trả lời: `iat` tính bằng giây (bỏ phần mili-giây), `passwordChangedAt` chính xác tới mili-giây. Không cắt thì `iat` nhỏ hơn mốc đổi vài trăm ms, token mới bị coi là cấp trước khi đổi và bị 401.
+- Đáp án: đúng ✅. Ví dụ: đổi lúc 10:00:05.**700**, token mới có `iat` = 10:00:05 (.000) → `05.000 < 05.700` → bị từ chối, người dùng **văng ra ngay sau khi đổi mật khẩu thành công**. Cắt mốc về 10:00:05 thì `05 < 05` sai → token mới qua. Đánh đổi nhỏ: token cũ cấp **trong cùng giây đó** (trước khi đổi) vẫn qua được. Cửa sổ dưới 1 giây, chấp nhận được.
+
+**176. `GET /users/{id}/avatar` công khai, nhưng tải ảnh lên lại là `POST /users/me/avatar`. Vì sao?**
+- Bạn trả lời: GET công khai để hỏi đáp, đánh giá… hiện được ảnh của nhau. POST lấy id từ JWT nên chỉ sửa được ảnh của mình. Nếu dùng `/{id}` thì phải kiểm tra **IDOR** (`currentUserId == id` hoặc admin), quên là ai cũng đổi được ảnh người khác.
+- Đáp án: đúng ✅. `/me` là cách **"không có tham số để giả mạo"**: không cần nhớ kiểm tra thì cũng không thể quên. Thêm một lý do GET phải công khai: thẻ `<img src>` **không gửi kèm header `Authorization`**. Đánh đổi: ai biết id cũng xem được ảnh đại diện. Chấp nhận được vì ảnh đại diện vốn để người khác nhìn (Udemy, Facebook đều vậy). Ngày sinh thì ngược lại: **không** có API công khai.
+
+**177. Ảnh cache 1 năm, đổi ảnh rồi vì sao trình duyệt vẫn hiện ảnh mới ngay?**
+- Bạn trả lời: mỗi lần đổi, URL ảnh thay đổi (`?v=...` hoặc tên file UUID mới). Trình duyệt coi URL khác là tài nguyên mới, không có trong cache, nên tải lại.
+- Đáp án: đúng ✅. Trong code: `?v=<tên file UUID>`. Server **bỏ qua** giá trị `v` (luôn trả ảnh hiện tại), `v` chỉ để **đổi khóa cache**. Kỹ thuật này gọi là **cache busting**, giống Vite gắn mã băm vào tên file JS/CSS khi build. Nhờ vậy được cả hai: cache rất lâu (nhanh, đỡ tải server) mà đổi ảnh vẫn thấy ngay.
+
+**178. Trình duyệt đã cắt và nén ảnh rồi, sao backend vẫn kiểm tra magic bytes và 5 MB?**
+- Bạn trả lời: phần FE chỉ hỗ trợ trải nghiệm, kẻ xấu dùng Postman/cURL gọi thẳng API là bỏ qua. Backend phải tự chặn dung lượng (chống đầy ổ/RAM) và đọc magic bytes (chống file độc đổi đuôi .jpg).
+- Đáp án: đúng ✅. Nguyên tắc: **mọi kiểm tra ở FE là để tiện, mọi kiểm tra ở BE là để an toàn**. Bổ sung: magic bytes không phải chống được tất cả (có file "đa định dạng" vừa là ảnh vừa chứa mã). Lớp bảo vệ tiếp theo là server **tự đặt tên file UUID + đuôi theo loại đã nhận ra**, trả về với `Content-Type` ảnh, và **không bao giờ chạy** file trong `uploads/`.
+
+**179. Lấy ngày hôm nay bằng `toISOString().slice(0,10)` sai thế nào lúc 0h–7h sáng ở Việt Nam?**
+- Bạn trả lời: `toISOString()` đổi về UTC (chậm hơn 7 tiếng). 00:00–06:59 giờ VN vẫn là 17:00–23:59 **hôm qua** theo UTC, nên ra ngày hôm qua.
+- Đáp án: đúng ✅. `toLocaleDateString('en-CA')` cho dạng `YYYY-MM-DD` theo **giờ của máy người dùng**. Ở ô ngày sinh, hậu quả nhỏ (backend còn chặn dưới 5 tuổi). Nhưng cùng lỗi này ở ô **lên lịch live / hạn bài** thì sai hẳn ngày. Đây là lần thứ ba gặp lỗi múi giờ trong dự án (xem câu 173): **luôn hỏi "giờ này theo múi nào?"**.
+
+**180. Đăng bản cập nhật mới: chèn trước (optimistic prepend) hay tải lại danh sách?**
+- Bạn trả lời: chèn trước thì phản hồi tức thì nhưng thiếu các trường server sinh (id, `createdAt`, tác giả), lệch phân trang và phải viết logic hoàn tác khi lỗi. Tải lại thì chậm hơn một nhịp nhưng khớp 100% với DB. Tab Cập nhật không đăng liên tục như chat nên chọn tải lại.
+- Đáp án: phân tích đúng ✅, nhưng **câu hỏi mô tả sai code**: code thật dùng **cách thứ ba**, là **đợi server trả lời rồi mới chèn `response.data` lên đầu** (không lạc quan, cũng không tải lại cả danh sách). Cách này lấy được cái hay của cả hai: có đủ id thật, `createdAt`, tác giả do server trả về; không cần logic hoàn tác (lỗi thì chưa chèn gì); chỉ tốn **1 request** (POST) thay vì 2 (POST + GET). Vấn đề lệch phân trang bạn nêu là có thật: chèn 1 bài lên đầu thì trang 2 bị đẩy lùi 1 bài, bấm "Xem thêm" sẽ nhận lại một bài đã hiện. Code xử lý bằng **lọc trùng theo id** khi nối trang mới. (Ngược lại, khi xóa thì một bài có thể bị "nhảy qua". Chấp nhận được vì F5 là thấy đủ.)
+
+**181. Học viên sửa `isModerator = true` trong React DevTools rồi bấm Xóa bản cập nhật. Chuyện gì xảy ra?**
+- Bạn trả lời: nút hiện ra, request DELETE vẫn được gửi nhưng backend chặn **403**, DB không bị xóa. FE chỉ ẩn/hiện nút cho gọn, bảo vệ thật nằm ở backend (JWT + kiểm tra vai trò trong DB).
+- Đáp án: đúng ✅. Cụ thể trong code: `CourseAnnouncementService.requireModerator` lấy **user id từ JWT** (có chữ ký, không sửa được) rồi so với **chủ khóa học trong DB** (hoặc admin). Mọi thứ ở trình duyệt (state, props, localStorage) đều do người dùng kiểm soát. Cùng nguyên tắc với câu 178: **FE ẩn nút để tiện, BE chặn để an toàn**.
+
+**182. Mọi `CourseResponse` đều kèm `instructorBio` (tối đa 1000 ký tự), kể cả 12 thẻ khóa ở trang chủ không hiện bio. Đánh đổi gì? Tối ưu thế nào?**
+- Bạn trả lời: đánh đổi giữa code đơn giản (một DTO dùng chung) và **over-fetching** (thừa tối đa khoảng 12 KB ở trang chủ). Tối ưu: tách `CourseSummaryResponse` (danh sách) và `CourseDetailResponse` (chi tiết), hoặc dùng Projection / GraphQL để chỉ lấy đúng cột cần.
+- Đáp án: đúng ✅. Bổ sung con số thực tế: 12 KB là **trường hợp xấu nhất** (mọi giảng viên đều viết đủ 1000 ký tự). Server bật **gzip** thì chữ còn khoảng 1/3–1/4, và thường nhiều khóa chung một giảng viên nên bio lặp lại, nén rất tốt. Với đồ án, **chấp nhận** là hợp lý. Cách thứ ba nhẹ nhất: endpoint riêng `GET /users/{id}/profile` chỉ gọi ở trang chi tiết, đổi lại tốn thêm 1 request. Nguyên tắc: **đo trước rồi mới tối ưu**, tách DTO chỉ khi payload thật sự là vấn đề.
+
+**183. Thêm ảnh tác giả vào danh sách 10 câu hỏi mà không thêm truy vấn: nhờ đâu? Bỏ `@EntityGraph` thì sao?**
+- Bạn trả lời: `@EntityGraph(attributePaths = "author")` khiến Hibernate JOIN lấy luôn tác giả trong cùng câu truy vấn. Bỏ đi (quan hệ LAZY) thì mỗi `q.getAuthor()` gây **N+1** (1 + tối đa 10 SELECT), hoặc `LazyInitializationException` nếu chuyển sang DTO ngoài transaction.
+- Đáp án: đúng ✅. Ba chi tiết: (1) "tối đa 10" chính xác hơn là **số tác giả khác nhau**: persistence context nhớ entity đã nạp, nên 10 câu cùng một người hỏi chỉ thêm 1 SELECT. (2) Dự án đặt `open-in-view: false` nên `LazyInitializationException` là **có thật** nếu chuyển DTO ở controller; ở đây việc chuyển nằm trong service `@Transactional` nên chỉ bị N+1. (3) `author` là quan hệ **ToOne** nên JOIN không làm nhân bản dòng và vẫn phân trang đúng bằng SQL. Nếu là **ToMany** (vd nạp cả danh sách câu trả lời) thì Hibernate phải phân trang **trong RAM** và cảnh báo `HHH90003004`.
+
+**184. `resetPassword` có `@Transactional(noRollbackFor = ApiException.class)`. Bỏ `noRollbackFor` thì `attempts` ra sao khi nhập sai mã?**
+- Bạn trả lời: mặc định `@Transactional` rollback khi gặp RuntimeException (ApiException là một loại). Lệnh `attempts + 1` bị hoàn tác khi ném lỗi sai mã, bộ đếm không bao giờ tăng, kẻ tấn công thử vét cạn đến khi trúng mà không bị chặn.
+- Đáp án: đúng ✅. Con số: 1 mã sống 15 phút, 10⁶ khả năng, cần khoảng 1.100 request/giây để thử hết. Khó nhưng không phải không thể, và trung bình chỉ cần thử một nửa. Có `attempts` thì mỗi mã chỉ được thử 5 lần; cộng với giới hạn 5 mã/giờ là tối đa **25 lần đoán/giờ** trên 1.000.000. Lưu ý mặt trái của `noRollbackFor`: **mọi** thay đổi trước khi ném lỗi đều được lưu, nên chỉ dùng khi chắc chắn chỉ có thay đổi muốn giữ (ở đây chỉ có `attempts`). Cách khác: ghi lần sai trong một transaction riêng (`REQUIRES_NEW`), hoặc không ném lỗi trong service mà trả kết quả để controller ném. Lỗi kiểu này **không hiện ra khi test bình thường** (sai mã vẫn báo 400 đúng), chỉ test "sai lần thứ 5" mới thấy. Test A3a đã kiểm tra đúng chỗ này.
+
+**185. Nếu gửi mail đồng bộ (bỏ `@Async`, khoảng 3 giây), kẻ xấu dò email đã đăng ký thế nào dù câu trả lời luôn giống nhau?**
+- Bạn trả lời: **timing attack** (tấn công kênh kề bằng thời gian). Email không tồn tại trả lời sau vài chục ms, email có thật phải chờ gửi mail khoảng 3 giây, chỉ cần xem request nào chậm là biết, rồi dùng để phishing hoặc dò mật khẩu.
+- Đáp án: đúng ✅. Bổ sung: vẫn còn chênh lệch nhỏ (email có thật phải INSERT mã và tính HMAC, khoảng vài ms). Mức này nhỏ hơn độ nhiễu mạng nên phải đo rất nhiều lần mới thấy, khác hẳn mức chênh 3 giây. Trong test A3a: email không tồn tại 0,42 giây (request đầu tiên, máy chủ chưa "nóng"), email có thật 0,11 giây. Nhiễu lớn hơn chênh lệch thật. Đánh đổi của `@Async`: gửi mail lỗi (Gmail sai mật khẩu, mất mạng) thì người dùng **không biết**, chỉ có log. Đó là chấp nhận được, và cũng là điều bắt buộc, vì báo lỗi gửi mail chính là để lộ email có tồn tại. Cùng họ với câu "đăng nhập: cùng một thông báo cho sai email và sai mật khẩu" (timing attack ở login đang nằm trong backlog).
+
+**186. Nút "Gửi lại mã" đếm ngược 60 giây ở FE, backend cũng chặn 60 giây. Sao không bỏ đếm ngược ở FE, và sao không chỉ dựa vào FE?**
+- Bạn trả lời: FE đếm ngược để tối ưu trải nghiệm (thấy rõ thời gian chờ, chặn bấm liên tục, đỡ request vô ích). Không chỉ dựa vào FE vì JavaScript bị vượt qua dễ (Postman, cURL, DevTools). Backend phải chặn để chống spam mail, tránh Gmail bị khóa và chống cạn tài nguyên.
+- Đáp án: đúng ✅. Thêm lý do quan trọng nhất ở **dự án này**: backend **lặng lẽ bỏ qua** khi gửi quá sớm (vẫn trả 200 để không lộ email có tồn tại). Không có đếm ngược thì người dùng bấm sớm, FE báo "đã gửi mã mới, mã cũ không còn dùng được", **nhưng thật ra không có mã mới** và mã cũ vẫn còn hiệu lực. Giao diện **nói sai**. Đếm ngược giữ cho giao diện khớp với điều server thực sự làm. Lỗ hổng nhỏ còn lại: đếm ngược nằm trong state React, F5 trang là mất, nên vẫn có thể bấm sớm. Chấp nhận được (muốn chặt hơn thì lưu `resendAt` vào `sessionStorage`).
+
+**187. Đặt lại xong `navigate('/login', { replace: true, state })`. `replace: true` để làm gì? Bỏ đi thì bấm Back thấy gì?**
+- Bạn trả lời: `replace` ghi đè mục lịch sử hiện tại thay vì đẩy thêm mục mới. Bỏ đi thì Back quay lại trang nhập mã và mật khẩu vừa hoàn tất, một trạng thái đã hết ý nghĩa.
+- Đáp án: đúng ✅. Chỉnh một chi tiết: Back sẽ về URL `/forgot-password`, nhưng component **được tạo lại từ đầu**. Bước hiện tại (`step`) và email nằm trong state React (bộ nhớ), không nằm trong URL, nên người dùng thấy **bước 1 với ô email trống**, không phải màn nhập mã. Không nguy hiểm (mã đã dùng rồi) nhưng gây bối rối: "mình chưa đổi được à?". Cùng kỹ thuật với `LearnRedirectPage` và VNPay `/payment/result`: trang trung gian hoặc đã xong việc thì dùng `replace` để nút Back không đưa người dùng vào ngõ cụt.
+
+**188. Điểm đánh giá chung của giảng viên: vì sao dùng trung bình có trọng số chứ không phải trung bình cộng điểm các khóa?**
+- Bạn trả lời: khóa A có 100 đánh giá, trung bình 5.0; khóa B có 1 đánh giá 1.0. Trung bình cộng ra (5 + 1) / 2 = **3.0**, đánh đồng 1 đánh giá lẻ với 100 đánh giá. Có trọng số ra (5×100 + 1×1) / 101 ≈ **4.96**, đúng với đa số học viên.
+- Đáp án: đúng ✅, ví dụ rất rõ. Kiểm tra lại: trọng số = tổng **mọi** sao chia tổng **mọi** lượt, đúng bằng việc gộp tất cả đánh giá của giảng viên lại rồi tính trung bình một lần. Bước tiếp theo các trang lớn hay làm (hướng phát triển): **trung bình Bayes** cho khóa ít đánh giá, `(C×m + Σsao) / (C + n)` với m là điểm trung bình toàn sàn và C khoảng 10. Khóa mới có 1 đánh giá 5 sao không nhảy lên đầu bảng xếp hạng.
+
+**189. Câu doanh thu theo tháng dùng SQL thuần (native). Vì sao? Mất gì?**
+- Bạn trả lời: JPQL chuẩn không có hàm định dạng ngày và múi giờ riêng của từng CSDL (`to_char`, `AT TIME ZONE` của PostgreSQL). Đổi lại mất **tính độc lập với CSDL** (chuyển sang MySQL/H2 phải viết lại), và mất phần kiểm tra cú pháp/tên cột lúc khởi động, lỗi chỉ lộ khi chạy.
+- Đáp án: đúng ✅. Hai chi tiết: (1) Hibernate 6/7 có `extract(year/month ...)` trong HQL, nhưng **không có `at time zone`**. Gom theo tháng UTC rồi đổi múi giờ sau là sai với đơn đăng ký 0h–7h sáng ngày 1 giờ VN (vẫn là tháng trước theo UTC). (2) Phần lấp tháng bằng 0 làm ở **Java** (vòng lặp `YearMonth`), không dùng `generate_series`, nên SQL thuần chỉ có đúng một chỗ phụ thuộc PostgreSQL. Thêm một cái mất: SQL thuần viết **tên bảng/cột** (`enrollments.price_paid`), nên đổi tên field trong entity thì IDE không tự sửa theo. Bù lại có test đối chiếu (tổng các tháng = tổng doanh thu) để phát hiện sai.
+
+
+**190. Biểu đồ chỉ ghi số trên cột cao nhất. Vì sao không ghi cả 12 cột?**
+- Bạn trả lời: 12 con số dài ("2.493.000 ₫") sát nhau sẽ đè chữ, gây rối mắt trên khung hẹp. Ghi một số ở đỉnh tạo điểm nhấn; chi tiết từng tháng xem bằng tooltip hoặc bảng (hiển thị theo nhu cầu).
+- Đáp án: đúng ✅. Thêm: bảng "Xem số liệu" bên dưới biểu đồ còn phục vụ người dùng trình đọc màn hình và người cần chép số chính xác.
+
+**191. Bỏ `end` trên NavLink "Tổng quan" (`/instructor`) thì sai thế nào?**
+- Bạn trả lời: NavLink mặc định khớp theo tiền tố URL. `/instructor` là tiền tố của mọi trang con, nên ở `/instructor/courses/11/...` cả "Tổng quan" và "Khóa học" cùng sáng.
+- Đáp án: đúng ✅.
+
+**192. `<dialog>` + `showModal()` so với tự làm bằng `div`: trình duyệt làm sẵn gì?**
+- Bạn trả lời: đưa lên top layer (không lo z-index), phần phía sau bị vô hiệu (inert), focus nằm trong hộp thoại và trả về chỗ cũ khi đóng, phím Esc để đóng, nền mờ `::backdrop`.
+- Đáp án: đúng ✅. Chính xác hơn về Tab: trình duyệt không "bẫy" Tab tuyệt đối, mà làm phần còn lại của trang **inert**, nên Tab chỉ đi qua các phần tử trong hộp thoại (và thanh địa chỉ của trình duyệt). Kết quả với người dùng là như nhau.
+
+**193. Trang khóa học của giảng viên lọc ở FE, trang "Tất cả khóa học" lọc và phân trang ở BE. Vì sao?**
+- Bạn trả lời: một giảng viên chỉ có vài chục khóa, JSON nhẹ, tải một lần thì đổi tab tức thì. Trang công khai có thể tới hàng nghìn khóa nên bắt buộc lọc và phân trang ở BE.
+- Đáp án: đúng ✅. Tiêu chí: dữ liệu **bị chặn trên theo người dùng** (khóa của chính mình) thì lọc ở FE được; dữ liệu **tăng theo cả hệ thống** thì phải để BE.
+
+**194. Vì sao gọi `requestFullscreen()` trên khối chứa, không gọi trên `<video>`?**
+- Bạn trả lời: gọi trên `<video>` thì chỉ còn hình và thanh điều khiển mặc định của trình duyệt, mất khung chat và các nút riêng của lớp.
+- Đáp án: đúng ✅. Chỉnh ví dụ: app **không có** giơ tay, và học viên không có mic. Thứ bị mất là: khung chat, danh sách người tham gia, thanh công cụ (camera/mic/chia sẻ màn hình/Kết thúc của giảng viên; Cửa sổ nổi/Rời lớp của học viên) và đồng hồ.
+
+**195. Vì sao nghe sự kiện `fullscreenchange` thay vì gán `setFullscreen(true)` ngay?**
+- Bạn trả lời: người dùng thoát bằng Esc/F11 thì state kẹt ở `true`; trình duyệt từ chối yêu cầu (chính sách) thì state thành `true` dù màn hình không phóng to.
+- Đáp án: đúng ✅. Thêm: `requestFullscreen()` trả về Promise và có thể **reject**; sự kiện là nguồn sự thật duy nhất cho mọi cách vào/ra.
+
+**196. Đồng hồ live tính từ `startedAt` của server. Tính từ lúc mở trang thì sai khi nào?**
+- Bạn trả lời: vào lớp muộn thì đồng hồ đếm từ 00:00 dù lớp đã học 20 phút; F5 hoặc rớt mạng vào lại thì đồng hồ về 0.
+- Đáp án: đúng ✅.
+
+**197. Gắn cứng lớp `dark` lên thẻ ngoài cùng của phòng học. Vì sao mọi class `dark:` bên trong đều tối?**
+- Bạn trả lời: dark mode theo class, `dark:` được biên dịch thành bộ chọn phụ thuộc tổ tiên có lớp `.dark`, nên mọi con bên trong đều tối dù trang ngoài đang sáng.
+- Đáp án: đúng ✅. Chỉnh chi tiết: dự án dùng **Tailwind 4**, không có `darkMode: 'class'` (đó là cấu hình Tailwind 3). Thay vào đó `index.css` khai báo `@custom-variant dark (&:where(.dark, .dark *));`, tức "chính nó hoặc con cháu của `.dark`". `:where()` giữ độ ưu tiên (specificity) bằng 0, nên class `dark:` không vô tình thắng các class khác.
+
+**198. "Rời lớp" chỉ là `<Link>`. Vì sao LiveKit vẫn biết học viên đã rời?**
+- Bạn trả lời: chuyển trang làm component phòng học bị unmount, hàm cleanup trong `useEffect` của `useLiveRoom` gọi `room.disconnect()`, ngắt kết nối và server báo cho giảng viên.
+- Đáp án: đúng ✅. Thêm: nếu đóng hẳn tab (cleanup không kịp chạy), server LiveKit vẫn phát hiện qua WebSocket bị đóng hoặc hết thời gian chờ, chỉ chậm hơn vài giây.
+
+**199. Vì sao "nội dung không trống" đặt `@NotBlank` ở DTO, còn "đáp án đúng nằm trong số đáp án" kiểm ở service?**
+- Bạn trả lời: luật thứ nhất chỉ xét một trường; luật thứ hai là kiểm tra chéo giữa `correctAnswers` và `options` kèm chuẩn hóa chuỗi, nên đặt ở service dễ viết và trả lỗi nghiệp vụ rõ hơn.
+- Đáp án: đúng ✅. (Muốn làm bằng annotation thì phải viết validator ở **mức class** như `@ValidAnswers` đặt trên cả DTO, nặng hơn nhiều so với vài dòng trong service.)
+
+**200. Sửa đáp án Q002 từ "AB" thành "ABC". Điểm bài cũ của học viên đã chọn "AB" có đổi không?**
+- Bạn trả lời: không, vì `AttemptQuestion` là bản chụp lúc làm bài (đáp án đúng lúc đó, lựa chọn, điểm). Sửa ngân hàng chỉ ảnh hưởng lượt thi mới.
+- Đáp án: đúng ✅. Muốn điểm cũ đổi theo thì cần tính năng **chấm lại** (đã ghi ở phần 3).
+
+**201. Bỏ `key={editing.id}` ở hộp thoại Sửa câu hỏi thì sao?**
+- Bạn trả lời: React tái sử dụng instance cũ (cùng loại component, cùng vị trí), `useState(question.content)` chỉ lấy giá trị ban đầu, nên mở Q005 vẫn hiện nội dung Q002.
+- Đáp án: đúng ✅. Tệ hơn: bấm Lưu sẽ ghi nội dung của Q002 vào Q005.
+
+**202. Thẻ "Mức độ hoàn thiện" tính theo `course` đã lưu, không theo `form`. Vì sao?**
+- Bạn trả lời: tính theo form thì thanh tiến độ báo 100% khi chưa bấm Lưu; giảng viên bấm Gửi duyệt thì backend kiểm tra dữ liệu gốc và từ chối.
+- Đáp án: đúng một phần ✅. Backend chỉ chặn đúng một điều kiện: khóa **chưa có bài giảng nào** (409 "cần ít nhất 1 bài giảng"). Các mục khác (mô tả, ảnh bìa...) không bị chặn. Nên vấn đề lớn hơn là **gửi duyệt thành công với nội dung cũ**: giảng viên tưởng admin sẽ thấy phần vừa gõ, nhưng phần chưa lưu không bao giờ tới server. Checklist theo dữ liệu đã lưu thì luôn khớp với thứ admin thật sự nhìn thấy.
+
+**203. Bỏ debounce thì gõ "nguyen" gửi mấy request? Response "ngu" về sau "nguyen" thì sao?**
+- Bạn trả lời: 6 request. Response cũ về muộn ghi đè, bảng hiện kết quả của "ngu"; `key`/`stale` đánh dấu request cũ để bỏ qua.
+- Đáp án: đúng một phần. 6 request ✅ và hiện tượng ghi đè ✅. Nhưng ở `AdminUsersPage` (và `CourseStudentsPage`, `AdminCoursesPage`) biến `key`/`stale` **không bỏ qua** response cũ: nó chỉ làm bảng **mờ đi** khi dữ liệu đang hiện không khớp bộ lọc. Response "ngu" về muộn vẫn được `setUsers`, và bảng hiện kết quả "ngu" ở dạng mờ mãi mãi, vì không còn request nào về sau nữa. Cách bỏ qua thật sự là cờ `ignore` trong cleanup của effect, như `QnaTab` đang làm (câu 169). Debounce chỉ làm chuyện này **hiếm hơn**, không loại bỏ được: hai từ khóa cách nhau hơn 300ms vẫn có thể về sai thứ tự. **Đã sửa ngày 09/12**: thêm cờ `ignore` vào effect tải dữ liệu của cả 3 trang; đã kiểm tra bằng cách bấm liên tiếp 5 tab vai trò ở trang Người dùng, bảng hiện đúng kết quả của tab cuối.
+
+**204. Đã dùng tham số `:pattern` rồi, sao vẫn phải escape `%` và `_`?**
+- Bạn trả lời: tham số chặn được SQL injection, nhưng trong `LIKE` thì `%` và `_` vẫn là ký tự đại diện; gõ `%` là ra toàn bộ bảng thay vì tìm đúng dấu phần trăm.
+- Đáp án: đúng ✅. Chỉnh chi tiết: dự án escape bằng **`!`** (`escape '!'`), không dùng `\%` và `\_`, vì dấu `\` phải viết đôi trong chuỗi Java và text block, rất dễ sai (đã gặp lỗi này khi viết). `_` khớp đúng một ký tự bất kỳ, nên tìm "a_b" sẽ ra cả "acb".
+
+**205. Ảnh `aspect-video` + `h-full` tràn sang cột bên cạnh, còn `absolute inset-0` trong khung `overflow-hidden` thì không. Vì sao?**
+- Bạn trả lời: phần tử con của grid có `min-width: auto`. Ảnh nằm trong luồng bố cục, chiều cao lớn (kéo theo cột chữ bên cạnh) làm chiều rộng tính theo tỷ lệ 16:9 phình ra, đẩy giãn cột. `absolute` tách ảnh khỏi việc tính kích thước, khung `overflow-hidden` cắt phần thừa.
+- Đáp án: đúng ✅.
+
+**206. Thông báo `COURSE_SUBMITTED` tạo trong `changeStatus` (`@Transactional`). Lưu khóa lỗi và rollback thì thông báo còn không?**
+- Bạn trả lời: không, vì cùng một giao dịch nên cũng bị rollback. Đúng ý muốn vì tránh "thông báo ma" cho một khóa thực ra chưa được gửi duyệt.
+- Đáp án: đúng ✅. Mặt trái của việc gắn chung: nếu **ghi thông báo** lỗi thì việc **gửi duyệt** cũng bị hủy. Ở đây chấp nhận được, vì cả hai đều là ghi DB cục bộ. Nếu là gửi email (dịch vụ ngoài) thì nên làm **sau khi commit**, như mail quên mật khẩu đang làm `@Async`.
+
+**207. Backend đã cho admin xem mọi bài, sao lúc trước tưởng là không xem được?**
+- Bạn trả lời: giao diện không cho thấy đường vào (bài không bấm được, hiển thị như học viên chưa mua). Phân quyền chỉ trọn vẹn khi backend thực thi đúng **và** giao diện cho người dùng nhận ra quyền của mình.
+- Đáp án: đúng ✅. Lúc đó các bài không phải bài học thử không có link, và không có nút "Xem bài giảng để duyệt". Bài học: kiểm thử phân quyền phải kiểm cả **API** (gọi trực tiếp) lẫn **UI** (người dùng có tìm được đường vào không).
+
+**208. Vì sao một admin xử lý xong thì thông báo gửi duyệt của tất cả admin đều thành đã đọc?**
+- Bạn trả lời: để admin thứ hai không bấm vào thông báo rồi gặp lỗi "khóa không còn chờ duyệt", tránh trùng việc.
+- Đáp án: đúng ✅. Thêm: nếu không làm vậy, số trên chuông của admin kia **mãi mãi đếm** những việc đã xong, và dần không ai tin con số đó nữa.
+
+**209. Vì sao menu dùng `pt-2` chứ không dùng `mt-2`?**
+- Bạn trả lời: margin nằm ngoài vùng nhận sự kiện chuột. Kéo chuột qua khe `mt-2` là rời khỏi phần tử, `onMouseLeave` chạy, menu đóng. `pt-2` là padding, vẫn thuộc phần tử, như một cây cầu vô hình.
+- Đáp án: đúng ✅.
+
+**210. Vì sao `UserMenu` đóng theo `location.pathname` thay vì `onClick={close}` trên từng mục?**
+- Bạn trả lời: bắt được cả nút Back/Forward, điều hướng bằng code (ví dụ hết phiên bị đẩy về trang đăng nhập), và bấm link khác ngoài menu.
+- Đáp án: đúng ✅. (Bấm ra ngoài menu thì vốn đã có handler click-outside; giá trị thật sự nằm ở Back/Forward và điều hướng bằng code.)
+
+**211. Tách `accountLinks.js` ra khỏi `UserMenu.jsx` ảnh hưởng gì tới Fast Refresh?**
+- Bạn trả lời: file `.jsx` vừa export component vừa export hằng số thì Fast Refresh không cập nhật nóng được, phải tải lại cả trang và mất state.
+- Đáp án: đúng ✅. Đây chính là cảnh báo `react-refresh/only-export-components` của ESLint (vẫn thấy ở `AuthContext.jsx` và `DialogContext.jsx`, vì hai file này export cả Provider lẫn hook; chấp nhận được, chỉ ảnh hưởng lúc dev).
+
+**212. Vì sao `from` được ưu tiên hơn trang theo vai trò sau khi đăng nhập?**
+- Bạn trả lời: tôn trọng nơi người dùng định vào trước khi bị gián đoạn. Ví dụ giảng viên bấm link thông báo vào một trang quản lý khóa nhưng hết phiên; nếu bị đẩy về `/instructor` thì phải tự tìm lại.
+- Đáp án: đúng ✅.
+
+**213. Vì sao `lastActiveAt` chỉ ghi tối đa 5 phút một lần? Sai số có ảnh hưởng không?**
+- Bạn trả lời: giảm số lệnh ghi (mỗi trang gọi nhiều API, đọc biến thành ghi), tránh khóa dòng. Sai số 5 phút trên 1.440 phút khoảng 0,35%, không đáng kể cho chỉ số tổng quan.
+- Đáp án: đúng ✅. Chính xác hơn: sai số chỉ rơi vào những người có lần hoạt động cuối nằm sát mốc 24 giờ trước, nên ảnh hưởng thực tế còn nhỏ hơn con số đó.
+
+**214. Doanh thu admin cộng `enrollments.price_paid`, không cộng `payments`. Đơn FAILED/PENDING có làm sai không?**
+- Bạn trả lời: không, vì enrollment chỉ được tạo khi thanh toán đã thành công, nên đơn lỗi hoặc đang chờ không bao giờ được cộng.
+- Đáp án: đúng ✅. Bỏ ý "giá sau khuyến mãi": dự án **không có** mã giảm giá. `price_paid` là giá **tại thời điểm mua**, nên giảng viên đổi giá về sau không làm doanh thu cũ thay đổi. Enrollment được tạo khi IPN của VNPay báo thành công (đã kiểm chữ ký, số tiền, chống xử lý lặp), hoặc khi đăng ký khóa miễn phí (giá 0).
+
+**215. Không có tùy chọn `integer` thì trục dọc với 10 lượt đăng ký hiện mốc nào?**
+- Bạn trả lời: 0; 2,5; 5; 7,5; 10. Vô lý vì "lượt" là số đếm rời rạc, không có 2,5 lượt.
+- Đáp án: đúng ✅. (Mốc trục do chính `MonthlyBarChart` tự tính, không dùng thư viện; `integer` ép bước chia là số nguyên.)
+
+**216. Khi nào nên cho một ô số liệu bấm được?**
+- Bạn trả lời: khi con số đại diện cho **việc cần làm** (hàng chờ duyệt dẫn thẳng tới danh sách để xử lý). Số liệu tham khảo thì để ô tĩnh.
+- Đáp án: đúng ✅. Tiêu chí phụ: phải có một trang đích **lọc đúng** những gì con số đếm (ví dụ "Khóa học đang xuất bản" dẫn tới `/admin/courses?status=PUBLISHED`).
+
+**217. Công tắc `<button role="switch" aria-checked>`: `role` và `aria-checked` giúp gì?**
+- Bạn trả lời: trình đọc màn hình báo đây là công tắc kèm trạng thái bật/tắt. Bỏ `aria-checked` thì chỉ nghe tên nút, không biết đề đang mở hay đóng, bấm xong cũng không biết đã đổi chưa.
+- Đáp án: đúng ✅.
+
+**218. Dòng trạng thái đọc `config.open` (đã lưu), công tắc đọc `form.open` (đang sửa). Vì sao không dùng chung?**
+- Bạn trả lời: phân biệt bản nháp với thực tế. Gạt công tắc nhưng chưa lưu thì dòng chữ vẫn nhắc rằng học viên thực tế chưa vào thi được.
+- Đáp án: đúng ✅. Cùng nguyên tắc với câu 202: thông tin về **hệ quả với người khác** luôn lấy từ dữ liệu đã lưu.
+
+**219. `confirm()` trả về Promise. Vì sao vẫn viết được `if (!(await confirm(...))) return`? Khác `window.confirm` thế nào?**
+- Bạn trả lời: giữ lại `resolve`, chỉ resolve khi bấm nút; `await` dừng riêng hàm gọi, còn `window.confirm` chặn đồng bộ, đóng băng cả luồng chính và giao diện.
+- Đáp án: đúng ✅. Ví dụ cụ thể trong dự án: khi đang mở `window.confirm`, mọi timer và sự kiện đều đứng. Trong **phòng live** thì chat và video không xử lý được; ở **trang thi** thì đồng hồ đếm ngược trên màn hình đứng (hạn nộp ở server vẫn chạy). Cái giá của `await`: hàm gọi phải là `async`, và state có thể đã đổi trong lúc chờ người dùng bấm.
+
+**220. Vì sao thêm `grid-cols-1` thì hết tràn ngang?**
+- Bạn trả lời: không khai báo cột thì cột ngầm định có kích thước tối thiểu `auto` (theo nội dung), nên ô rộng kéo giãn cột. `grid-cols-1` là `minmax(0, 1fr)`, cho phép cột co về 0 và ép nội dung vừa khung.
+- Đáp án: đúng ✅. Cùng gốc với câu 205: phần tử con của grid/flex mặc định không nhỏ hơn nội dung của nó. Cách sửa luôn là cho phép co về 0 (`minmax(0, …)` hoặc `min-w-0`).
+
+**221. `(:status is null or c.status = :status)`: lợi gì so với 2 phương thức riêng? Nhược điểm hiệu năng?**
+- Bạn trả lời: gọn, không lặp JOIN và phân trang, dễ thêm bộ lọc. Nhược điểm: CSDL dùng một kế hoạch thực thi chung nên khó dùng index trên `status`, dễ quét rộng.
+- Đáp án: đúng ✅. Bổ sung cho bối cảnh dự án: PostgreSQL chuyển sang **generic plan** sau vài lần chạy cùng một câu lệnh chuẩn bị sẵn, nên vấn đề trên có thật ở bảng lớn. Nhưng ở đây `status` **chưa có index** và bảng chỉ vài chục dòng; thêm nữa điều kiện `like '%từ khóa%'` (có `%` ở đầu) vốn không dùng được index B-tree, nên đằng nào cũng quét bảng. Khi dữ liệu lớn mới cần tách câu truy vấn hoặc dùng full-text search.
+
+**222. Vì sao video 10 phút chỉ có chữ đứng yên nhẹ hơn rất nhiều so với video quay người thật?**
+- Bạn trả lời: H.264 nén liên khung hình: chỉ lưu trọn vẹn vài khung hình gốc, các khung còn lại chỉ ghi phần thay đổi.
+- Đáp án: đúng ✅. Thuật ngữ: khung gốc là **I-frame** (keyframe); các khung chỉ lưu chênh lệch là **P-frame** và **B-frame**. Với hình đứng yên, phần chênh lệch gần như bằng 0 nên mỗi P-frame chỉ tốn vài byte. Khi seed sinh video còn giảm thêm được: `-tune stillimage`, fps thấp (ví dụ 5 fps) và khoảng cách keyframe dài (`-g`). Lưu ý: keyframe thưa thì tua video kém chính xác hơn, vì trình phát phải nhảy đến keyframe gần nhất. Video quay người thật thay đổi liên tục ở từng điểm ảnh nên P-frame lớn.
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)
@@ -1228,6 +1425,8 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - **Thông báo lỗi backend đang là tiếng Việt không dấu** ("Ban chua dang ky khoa hoc nay") và hiển thị thẳng cho người dùng. Nên sửa thành có dấu trong đợt polish, dù có làm i18n hay không.
 - **Tin nhắn riêng** giữa học viên và giảng viên: ngày 03/12 đổi lấy **Hỏi đáp + Cập nhật + chuông thông báo** (khoảng 14 giờ). Hỏi đáp công khai trong lớp đã thay được phần lớn nhu cầu hỏi giảng viên.
 - **Bình luận dưới bản "Cập nhật"** (Udemy có), **gửi email** khi có cập nhật hoặc thông báo mới, và **đẩy thông báo tức thì** bằng SSE/WebSocket (hiện chuông hỏi lại server mỗi 30 giây).
+- **Hồ sơ mở rộng** (quyết định ngày 03/12): **liên kết mạng xã hội** (Facebook, Instagram, X…), số điện thoại, giới tính **không làm**, vì chưa dùng vào việc gì và nên thu thập dữ liệu cá nhân tối thiểu (Nghị định 13/2023). **Đổi email** cần gửi mã xác minh tới email mới, làm sau khi đã có gửi mail (A3). **Trình cắt ảnh kéo thả** thay cho tự cắt vuông ở giữa.
+- **Báo câu hỏi sai và chấm lại** (ý tưởng ngày 07/12, khi thêm nút Sửa câu hỏi). Hiện giảng viên đã sửa được từng câu, nhưng bài đã nộp **không chấm lại**, vì `AttemptQuestion` là bản chụp lúc làm bài. Hướng mở rộng: (1) nút "Báo câu này sai" ở trang kết quả bài thi, giảng viên thấy danh sách báo cáo theo câu; (2) nút "Chấm lại các bài đã nộp" sau khi sửa đáp án, tính lại điểm từ bản chụp kèm đáp án mới, ghi lịch sử điểm cũ/mới, có thông báo cho học viên. Ngày 07/12 đã quyết định **không làm** trong đồ án (ước tính khoảng 3 giờ cho phần báo lỗi): gửi báo cáo bằng thông báo chuông cho giảng viên, bấm vào thì mở thẳng hộp sửa câu hỏi đã có.
 - Ứng dụng di động.
 - Dọn file mồ côi định kỳ, tách `FileCleanupService` dùng chung.
 

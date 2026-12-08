@@ -4,7 +4,9 @@ import Footer from './components/Footer'
 import Header from './components/Header'
 import RequireRole from './components/RequireRole'
 import CourseDetailPage from './pages/CourseDetailPage'
+import AdminCoursesPage from './pages/AdminCoursesPage'
 import AdminUsersPage from './pages/AdminUsersPage'
+import AdminDashboardPage from './pages/AdminDashboardPage'
 import AdminReviewPage from './pages/AdminReviewPage'
 import HomePage from './pages/HomePage'
 import CourseListPage from './pages/CourseListPage'
@@ -14,11 +16,13 @@ import ExamPage from './pages/ExamPage'
 import ExamResultPage from './pages/ExamResultPage'
 import ExamConfigPage from './pages/ExamConfigPage'
 import InstructorCourseEditPage from './pages/InstructorCourseEditPage'
+import InstructorCoursesPage from './pages/InstructorCoursesPage'
 import InstructorDashboardPage from './pages/InstructorDashboardPage'
 import LiveSessionsPage from './pages/LiveSessionsPage'
 import LessonPage from './pages/LessonPage'
 import LearnRedirectPage from './pages/LearnRedirectPage'
 import LoginPage from './pages/LoginPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import MyCoursesPage from './pages/MyCoursesPage'
 import PaymentHistoryPage from './pages/PaymentHistoryPage'
 import PaymentResultPage from './pages/PaymentResultPage'
@@ -43,6 +47,7 @@ function App() {
         <Route path="/courses" element={<CourseListPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/courses/:courseId" element={<CourseDetailPage />} />
         <Route path="/courses/:courseId/lessons/:lessonId" element={<LessonPage />} />
         {/* Link trong thong bao: tro toi khoa, trang nay tu chon bai dang hoc (N2) */}
@@ -70,7 +75,9 @@ function App() {
 
         {/* Chi giang vien (va admin) */}
         <Route element={<RequireRole roles={['INSTRUCTOR', 'ADMIN']} />}>
+          {/* D2: trang dau tien cua giang vien la so lieu tong quan; danh sach khoa chuyen sang /instructor/courses */}
           <Route path="/instructor" element={<InstructorDashboardPage />} />
+          <Route path="/instructor/courses" element={<InstructorCoursesPage />} />
           <Route path="/instructor/courses/:courseId" element={<InstructorCourseEditPage />} />
           <Route path="/instructor/courses/:courseId/questions" element={<QuestionBankPage />} />
           <Route path="/instructor/courses/:courseId/exams" element={<ExamConfigPage />} />
@@ -82,7 +89,9 @@ function App() {
         </Route>
 
         <Route element={<RequireRole roles={['ADMIN']} />}>
+          <Route path="/admin" element={<AdminDashboardPage />} />
           <Route path="/admin/reviews" element={<AdminReviewPage />} />
+          <Route path="/admin/courses" element={<AdminCoursesPage />} />
           <Route path="/admin/users" element={<AdminUsersPage />} />
         </Route>
 

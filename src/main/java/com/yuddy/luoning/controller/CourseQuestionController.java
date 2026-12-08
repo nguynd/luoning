@@ -35,15 +35,16 @@ public class CourseQuestionController {
         this.questionService = questionService;
     }
 
-    // GET /api/courses/11/qna?lessonId=19&q=jwt&page=0&size=10
+    // GET /api/courses/11/qna?lessonId=19&q=jwt&status=unanswered&page=0&size=10
     @GetMapping
     public PageResponse<CourseQuestionResponse> getQuestions(@PathVariable Long courseId,
             @RequestParam(required = false) Long lessonId,
             @RequestParam(name = "q", required = false) String keyword,
+            @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @AuthenticationPrincipal Jwt jwt) {
-        return questionService.getQuestions(courseId, lessonId, keyword, page, size, CurrentUser.idOrNull(jwt));
+        return questionService.getQuestions(courseId, lessonId, keyword, status, page, size, CurrentUser.idOrNull(jwt));
     }
 
     @PostMapping

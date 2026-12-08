@@ -50,6 +50,7 @@ public class AuthService {
         if (user.isLocked()) {
             throw ApiException.forbidden("Tai khoan da bi khoa");
         }
+        userRepository.touchLastActive(user.getId(), java.time.Instant.now()); // dang nhap cung la "hoat dong"
 
         return toAuthResponse(user);
     }

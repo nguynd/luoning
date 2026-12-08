@@ -7,6 +7,7 @@ import { EXAM_TITLES, EXAM_TYPES, LETTERS, formatCountdown, formatScore } from '
 import { getErrorMessage, isNotFoundError } from '../utils/errors'
 import { courseUrl, parseIdParam } from '../utils/slug'
 import NotFoundPage from './NotFoundPage'
+import { useConfirm } from '../context/DialogContext'
 
 const WARN_SECONDS = 5 * 60 // con 5 phut: dong ho doi mau
 const PAGE_SIZE = 20 // de dai -> chia trang, moi trang 20 cau
@@ -55,6 +56,7 @@ const fromSet = (set) => (set.size ? [...set].sort().join('') : null)
 
 // Trang lam bai thi cua hoc vien (F4a)
 function ExamPage() {
+  const confirm = useConfirm()
   const { courseId: courseParam, examType } = useParams()
   const courseId = parseIdParam(courseParam)
   const validType = EXAM_TYPES.includes(examType)
@@ -206,16 +208,17 @@ function ExamPage() {
     }
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
     const unanswered = attempt.data.questions.filter((q) => !saved[q.id]).length
-    const lines = [`Nộp bài ${title}?`]
+    const lines = []
     if (unanswered > 0) {
       lines.push(`Còn ${unanswered} câu chưa có đáp án đã lưu.`)
     }
     if (dirtyIds.length > 0) {
       lines.push(`${dirtyIds.length} câu đã chọn nhưng CHƯA LƯU sẽ không được tính.`)
     }
-    if (window.confirm(lines.join('\n'))) {
+    // Con cau chua luu -> to mau canh bao (danger) de hoc vien doc ky truoc khi nop
+    if (await confirm({ title: `Nộp bài ${title}?`, message: lines.length ? lines.join('\n') : 'Bạn đã lưu đáp án cho mọi câu. Nộp xong không sửa được nữa.', confirmLabel: 'Nộp bài', danger: lines.length > 0 })) {
       submit(false)
     }
   }
@@ -337,7 +340,7 @@ function ExamPage() {
 
       <ErrorAlert error={errorMessage} />
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_220px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_220px]">
         <div className="min-w-0 space-y-4">
           {pageQuestions.map((question) => {
             const selected = toSet(answers[question.id])

@@ -56,4 +56,17 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
     // Hang cho duyet cua admin: gui truoc hien truoc
     @EntityGraph(attributePaths = "instructor")
     Page<Course> findByStatusOrderBySubmittedAtAsc(CourseStatus status, Pageable pageable);
+
+    // ===== Admin quan ly moi khoa hoc =====
+    // status null = moi trang thai. pattern "%...%" da chu thuong + escape "!" o service.
+    // Tim theo ten khoa HOAC ten / email giang vien: admin thuong nho ten nguoi day hon ten khoa
+    @EntityGraph(attributePaths = "instructor")
+    @Query("""
+            select c from Course c
+            where (:status is null or c.status = :status)
+              and (lower(c.title) like :pattern escape '!'
+                   or lower(c.instructor.fullName) like :pattern escape '!'
+                   or lower(c.instructor.email) like :pattern escape '!')
+            """)
+    Page<Course> adminSearch(@Param("status") CourseStatus status, @Param("pattern") String pattern, Pageable pageable);
 }

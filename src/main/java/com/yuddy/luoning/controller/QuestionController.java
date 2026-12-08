@@ -1,10 +1,12 @@
 package com.yuddy.luoning.controller;
 
 import com.yuddy.luoning.dto.QuestionImportResponse;
+import com.yuddy.luoning.dto.QuestionRequest;
 import com.yuddy.luoning.dto.QuestionResponse;
 import com.yuddy.luoning.security.CurrentUser;
 import com.yuddy.luoning.service.QuestionImportService;
 import com.yuddy.luoning.service.QuestionService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -12,6 +14,8 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -37,6 +41,12 @@ public class QuestionController {
     @GetMapping
     public List<QuestionResponse> getQuestions(@PathVariable Long courseId, @AuthenticationPrincipal Jwt jwt) {
         return questionService.getQuestions(courseId, CurrentUser.id(jwt));
+    }
+
+    @PutMapping("/{questionId}")
+    public QuestionResponse updateQuestion(@PathVariable Long courseId, @PathVariable Long questionId,
+            @Valid @RequestBody QuestionRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return questionService.updateQuestion(courseId, questionId, request, CurrentUser.id(jwt));
     }
 
     @DeleteMapping("/{questionId}")

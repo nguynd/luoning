@@ -50,7 +50,7 @@ public class CourseStudentService {
     }
 
     @Transactional
-    public PageResponse<CourseStudentResponse> getStudents(Long courseId, int page, int size, Long userId) {
+    public PageResponse<CourseStudentResponse> getStudents(Long courseId, String query, int page, int size, Long userId) {
         courseService.findOwnedCourse(courseId, userId); // 404 / 403
 
         // Cham "luoi": hoc vien dong trinh duyet khi het gio thi diem chua co -> cham truoc khi doc diem
@@ -58,7 +58,12 @@ public class CourseStudentService {
 
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100),
                 Sort.by(Sort.Direction.DESC, "enrolledAt"));
-        Page<Enrollment> enrollments = enrollmentRepository.findByCourseId(courseId, pageable); // 1 SQL (+ COUNT)
+        String keyword = query == null ? "" : query.trim().toLowerCase();
+        // Escape bang "!" giong tim nguoi dung o admin: "a_b" tim dung chu "a_b"
+        Page<Enrollment> enrollments = keyword.isEmpty()
+                ? enrollmentRepository.findByCourseId(courseId, pageable) // 1 SQL (+ COUNT)
+                : enrollmentRepository.searchByCourseId(courseId,
+                        "%" + keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%", pageable);
 
         // So lan lam cua CA TRANG trong 1 cau SQL thay vi 2 cau cho moi hoc vien
         List<Long> ids = enrollments.getContent().stream().map(Enrollment::getId).toList();

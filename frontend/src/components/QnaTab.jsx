@@ -6,6 +6,7 @@ import { getErrorMessage } from '../utils/errors'
 import { formatTimeAgo } from '../utils/format'
 import Avatar from './Avatar'
 import Icon from './Icon'
+import { useConfirm } from '../context/DialogContext'
 
 const PAGE_SIZE = 10
 const MAX_TITLE = 200 // trung CourseQuestion.MAX_TITLE_LENGTH
@@ -87,6 +88,7 @@ function AskForm({ courseId, lessons, currentLessonId, onCreated, onCancel }) {
 
 // ---------- Chi tiet 1 cau hoi + cac tra loi ----------
 function QuestionDetail({ courseId, questionId, user, isModerator, onBack, onChanged }) {
+  const confirm = useConfirm()
   // Luu kem questionId -> mo cau khac thi du lieu cu tu het hieu luc (khong setState trong effect)
   const [detail, setDetail] = useState({ id: null, data: null })
   const [loadError, setLoadError] = useState(null)
@@ -147,8 +149,8 @@ function QuestionDetail({ courseId, questionId, user, isModerator, onBack, onCha
     onChanged()
   }, 'Không cập nhật được')
 
-  const deleteQuestion = () => {
-    if (!window.confirm('Xóa câu hỏi này cùng mọi câu trả lời?')) {
+  const deleteQuestion = async () => {
+    if (!(await confirm({ title: 'Xóa câu hỏi?', message: 'Câu hỏi cùng mọi câu trả lời sẽ bị xóa.', confirmLabel: 'Xóa', danger: true }))) {
       return
     }
     run(async () => {
@@ -158,8 +160,8 @@ function QuestionDetail({ courseId, questionId, user, isModerator, onBack, onCha
     }, 'Không xóa được câu hỏi')
   }
 
-  const deleteAnswer = (answer) => {
-    if (!window.confirm('Xóa câu trả lời này?')) {
+  const deleteAnswer = async (answer) => {
+    if (!(await confirm({ title: 'Xóa câu trả lời này?', confirmLabel: 'Xóa', danger: true }))) {
       return
     }
     run(async () => {
@@ -177,7 +179,7 @@ function QuestionDetail({ courseId, questionId, user, isModerator, onBack, onCha
       <button type="button" className={linkButtonClass} onClick={onBack}>← Quay lại tất cả câu hỏi</button>
 
       <article className="mt-4 flex gap-4">
-        <Avatar name={question.authorName} />
+        <Avatar name={question.authorName} src={question.authorAvatarUrl} />
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-bold wrap-anywhere">{question.title}</h2>
           <p className={`mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${mutedTextClass}`}>
@@ -204,7 +206,7 @@ function QuestionDetail({ courseId, questionId, user, isModerator, onBack, onCha
       <ul className="divide-y divide-slate-200 dark:divide-slate-700">
         {answers.map((answer) => (
           <li key={answer.id} className="flex gap-4 py-5">
-            <Avatar name={answer.authorName} />
+            <Avatar name={answer.authorName} src={answer.authorAvatarUrl} />
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{answer.authorName}</span>
@@ -224,7 +226,7 @@ function QuestionDetail({ courseId, questionId, user, isModerator, onBack, onCha
       </ul>
 
       <form onSubmit={handleReply} className="mt-4 flex gap-4 border-t border-slate-200 pt-5 dark:border-slate-700">
-        <Avatar name={user.fullName} />
+        <Avatar name={user.fullName} src={user.avatarUrl} />
         <div className="flex-1">
           <textarea className={`${inputClass} mt-0`} required rows={3} maxLength={MAX_BODY} value={reply}
             placeholder="Viết câu trả lời của bạn" onChange={(event) => setReply(event.target.value)} />
@@ -244,6 +246,7 @@ function QnaTab({ courseId, lessonId = null, lessons, user, isModerator }) {
   const questionId = searchParams.get('question')
   const [asking, setAsking] = useState(false)
   const [scope, setScope] = useState('all') // all | current (bai dang hoc) | id cua 1 bai cu the
+  const [status, setStatus] = useState('') // '' | unresolved | unanswered
   const [draft, setDraft] = useState('') // dang go trong o tim
   const [keyword, setKeyword] = useState('') // da bam tim
   const [reloadToken, setReloadToken] = useState(0)
@@ -253,8 +256,8 @@ function QnaTab({ courseId, lessonId = null, lessons, user, isModerator }) {
 
   // Moi bo loc 1 "khoa": doi loc / doi bai (khi loc theo bai) / vua hoi hay xoa -> tai lai tu trang dau
   const filterLessonId = scope === 'all' ? null : scope === 'current' ? lessonId : Number(scope)
-  const listKey = `${courseId}|${filterLessonId}|${keyword}|${reloadToken}`
-  const params = (page) => ({ lessonId: filterLessonId ?? undefined, q: keyword || undefined, page, size: PAGE_SIZE })
+  const listKey = `${courseId}|${filterLessonId}|${keyword}|${status}|${reloadToken}`
+  const params = (page) => ({ lessonId: filterLessonId ?? undefined, q: keyword || undefined, status: status || undefined, page, size: PAGE_SIZE })
 
   useEffect(() => {
     // Bo loc doi khi request cu CHUA VE (vd tim "java" roi doi bo loc ngay): request cu ve SAU se ghi de
@@ -342,22 +345,31 @@ function QnaTab({ courseId, lessonId = null, lessons, user, isModerator }) {
       </form>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-sm font-medium">
+        <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
           Bộ lọc:
-          <select className={`${inputClass} mt-0 w-auto max-w-xs py-1.5`} value={scope} onChange={(event) => setScope(event.target.value)}>
+          <select className={`${inputClass} mt-0 w-auto! max-w-xs py-1.5`} aria-label="Lọc theo bài giảng" value={scope}
+            onChange={(event) => setScope(event.target.value)}>
             <option value="all">Tất cả các bài giảng</option>
             {lessonId != null
               ? <option value="current">Bài giảng hiện tại</option>
               : lessons.map((lesson) => <option key={lesson.id} value={lesson.id}>Bài {lesson.orderIndex}. {lesson.title}</option>)}
           </select>
-        </label>
+          {/* Giang vien loc "Chua co tra loi" de biet cau nao dang cho minh */}
+          <select className={`${inputClass} mt-0 w-auto! py-1.5`} aria-label="Lọc theo trạng thái" value={status}
+            onChange={(event) => setStatus(event.target.value)}>
+            <option value="">Mọi trạng thái</option>
+            <option value="unresolved">Chưa giải đáp</option>
+            <option value="unanswered">Chưa có trả lời</option>
+          </select>
+        </div>
         <button className={`${secondaryButtonClass} text-sm`} type="button" onClick={() => setAsking(true)}>
           <Icon name="plus" className="mr-1" />Đặt câu hỏi mới
         </button>
       </div>
 
       <h2 className="mt-6 mb-2 text-lg font-bold">
-        {keyword ? `Kết quả cho "${keyword}"` : 'Tất cả câu hỏi trong khóa học này'}
+        {keyword ? `Kết quả cho "${keyword}"` : status === 'unanswered' ? 'Câu hỏi chưa có trả lời'
+          : status === 'unresolved' ? 'Câu hỏi chưa giải đáp' : 'Tất cả câu hỏi trong khóa học này'}
         {loaded && <span className={`ml-2 text-base font-normal ${mutedTextClass}`}>({list.total})</span>}
       </h2>
 
@@ -365,7 +377,8 @@ function QnaTab({ courseId, lessonId = null, lessons, user, isModerator }) {
       {!loaded && !error && <p className={mutedTextClass}>Đang tải...</p>}
       {loaded && list.items.length === 0 && (
         <p className={`py-6 ${mutedTextClass}`}>
-          {keyword ? 'Không tìm thấy câu hỏi phù hợp.' : 'Chưa có câu hỏi nào. Hãy là người đầu tiên đặt câu hỏi!'}
+          {keyword ? 'Không tìm thấy câu hỏi phù hợp.'
+            : status ? 'Không còn câu hỏi nào ở trạng thái này.' : 'Chưa có câu hỏi nào. Hãy là người đầu tiên đặt câu hỏi!'}
         </p>
       )}
 
@@ -375,7 +388,7 @@ function QnaTab({ courseId, lessonId = null, lessons, user, isModerator }) {
             <li key={question.id}>
               <button type="button" onClick={() => openQuestion(question.id)}
                 className="flex w-full cursor-pointer gap-4 rounded-md px-2 py-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800">
-                <Avatar name={question.authorName} />
+                <Avatar name={question.authorName} src={question.authorAvatarUrl} />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold wrap-anywhere">{question.title}</span>
@@ -387,7 +400,8 @@ function QnaTab({ courseId, lessonId = null, lessons, user, isModerator }) {
                     {question.authorName} · {lessonLabel(question)} · {formatTimeAgo(question.createdAt)}
                   </span>
                 </span>
-                <span className={`flex shrink-0 items-start gap-1.5 text-sm ${mutedTextClass}`} title="Số câu trả lời">
+                <span title="Số câu trả lời"
+                  className={`flex shrink-0 items-start gap-1.5 text-sm ${isModerator && question.answerCount === 0 ? 'font-semibold text-amber-700 dark:text-amber-300' : mutedTextClass}`}>
                   {question.answerCount} <Icon name="message" className="mt-0.5" />
                 </span>
               </button>

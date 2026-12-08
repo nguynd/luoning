@@ -19,7 +19,7 @@ File này chỉ ghi **những thứ phải đưa vào báo cáo**: ghi nguồn, 
 ### 2.1. Backend
 | Thư viện | Phiên bản | Giấy phép | Vai trò |
 |---|---|---|---|
-| Spring Boot (Web MVC, Data JPA, Security, OAuth2 Resource Server, Validation) | 4.1.2 | Apache-2.0 | Khung ứng dụng backend, REST API, JWT |
+| Spring Boot (Web MVC, Data JPA, Security, OAuth2 Resource Server, Validation, Mail) | 4.1.2 | Apache-2.0 | Khung ứng dụng backend, REST API, JWT |
 | PostgreSQL JDBC driver | (theo Spring Boot) | BSD-2-Clause | Kết nối CSDL PostgreSQL |
 | Apache POI (`poi-ooxml`) | (theo pom.xml) | Apache-2.0 | Đọc file Excel ngân hàng câu hỏi |
 
@@ -43,6 +43,7 @@ File này chỉ ghi **những thứ phải đưa vào báo cáo**: ghi nguồn, 
 | PostgreSQL | | Cơ sở dữ liệu |
 | VNPay Sandbox | API "Thanh toán PAY" v2.1.0 | Môi trường thử nghiệm của cổng thanh toán VNPay |
 | ngrok | 3.3.1 | Tạo địa chỉ công khai để VNPay gọi IPN về máy phát triển |
+| Gmail SMTP (`smtp.gmail.com:587`, STARTTLS) | | Gửi email mã đặt lại mật khẩu, đăng nhập bằng App Password (cần bật xác minh 2 bước). Giới hạn của Gmail cá nhân khoảng 500 email/ngày, đủ cho demo |
 
 ### 2.4. Nhận diện thương hiệu (tự làm)
 - **Tên "Luoning":** chơi chữ từ "Learning", đọc giống "lươn-ninh", nên lấy **con lươn làm linh vật**.
@@ -67,6 +68,7 @@ File này chỉ ghi **những thứ phải đưa vào báo cáo**: ghi nguồn, 
 | `VnPaySignerTest` | 6 | Ký HMAC-SHA512, **đối chiếu với thư viện `hmac` của Python**, sửa số tiền thì chữ ký sai |
 
 ### 4.2. Kiểm thử thủ công trên trình duyệt
+- **Bộ test case đầy đủ** (từ 09/12/2026): `docs/TEST_CASES.md`, 107 test case chia 11 nhóm (63 test ưu tiên P1), có cột kết quả và bảng tổng hợp lỗi. Dùng làm phụ lục và số liệu cho chương kiểm thử.
 - Ngày 29/11/2026: 5 nhóm kịch bản (học và mở khóa bài thi, làm bài thi, xem lại bài, lớp trực tuyến, chức năng giảng viên), **đạt hết**. Chi tiết trong `NOTES.md` mục 1.10.
 
 ### 4.3. Thanh toán VNPay thật (sandbox), ngày 02/12/2026

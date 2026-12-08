@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import client from '../api/client'
 import ErrorAlert from '../components/ErrorAlert'
+import Icon from '../components/Icon'
 import InstructorCourseNav from '../components/InstructorCourseNav'
-import { cardClass, dangerButtonClass, mutedTextClass, primaryButtonClass } from '../styles'
+import QuestionEditDialog from '../components/QuestionEditDialog'
+import { cardClass, dangerButtonClass, inputClass, mutedTextClass, primaryButtonClass, secondaryButtonClass } from '../styles'
 import { isNotFoundError } from '../utils/errors'
 import { parseIdParam } from '../utils/slug'
 import NotFoundPage from './NotFoundPage'
+import { useConfirm } from '../context/DialogContext'
 
 const EXAM_TYPE_LABELS = { MIDTERM: 'Giữa kỳ', FINAL: 'Cuối kỳ', BOTH: 'Cả hai' }
 const DIFFICULTY_LABELS = { 1: 'Dễ', 2: 'Trung bình', 3: 'Khó' }
@@ -24,8 +27,14 @@ function countByExam(questions, exam) {
   return counts
 }
 
-// Ngan hang cau hoi cua 1 khoa (F3a): import tu file xlsx, xem, xoa
+// Bo dau + viet thuong: go "dac diem" van tim thay "Đặc điểm" (giang vien hay go khong dau khi tim nhanh)
+function normalize(text) {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
+}
+
+// Ngan hang cau hoi cua 1 khoa (F3a): import tu file xlsx, xem, sua, xoa, tim va loc
 function QuestionBankPage() {
+  const confirm = useConfirm()
   const { courseId: courseParam } = useParams()
   const courseId = parseIdParam(courseParam)
   const [course, setCourse] = useState(null)
@@ -35,6 +44,11 @@ function QuestionBankPage() {
   const [result, setResult] = useState(null) // ket qua import gan nhat
   const [importing, setImporting] = useState(false)
   const [openId, setOpenId] = useState(null) // cau dang mo xem dap an
+  const [editing, setEditing] = useState(null) // cau dang sua (null = hop thoai dong)
+  // Tim + loc chi lam o trinh duyet: ngan hang 1 khoa vai tram cau, da tai het ve roi
+  const [query, setQuery] = useState('')
+  const [examFilter, setExamFilter] = useState('ALL')
+  const [difficultyFilter, setDifficultyFilter] = useState('ALL')
 
   useEffect(() => {
     if (courseId === null) {
@@ -86,7 +100,7 @@ function QuestionBankPage() {
   }
 
   async function handleDelete(question) {
-    if (!window.confirm(`Xóa câu ${question.code}?`)) {
+    if (!(await confirm({ title: `Xóa câu ${question.code}?`, message: 'Bài thi học viên đã nộp vẫn giữ nguyên câu này.', confirmLabel: 'Xóa', danger: true }))) {
       return
     }
     setError(null)
@@ -100,12 +114,15 @@ function QuestionBankPage() {
 
   // Xoa ca ngan hang (vd. nhap nham file). Xac nhan 2 buoc vi khong hoan tac duoc
   async function handleDeleteAll() {
-    const typed = window.prompt(
-      `Xóa TẤT CẢ ${questions.length} câu hỏi của khóa này? Không hoàn tác được.\n`
-      + 'Bài thi học viên đã làm vẫn giữ nguyên, nhưng đề đang mở sẽ không bắt đầu được cho tới khi nhập lại câu hỏi.\n\n'
-      + 'Gõ XOA để xác nhận:',
-    )
-    if (typed?.trim().toUpperCase() !== 'XOA') {
+    // requireText: phai go dung chu moi bam duoc nut Xoa (thay window.prompt)
+    const ok = await confirm({
+      title: `Xóa tất cả ${questions.length} câu hỏi?`,
+      message: 'Không hoàn tác được. Bài thi học viên đã làm vẫn giữ nguyên, nhưng đề đang mở sẽ không bắt đầu được cho tới khi nhập lại câu hỏi.',
+      confirmLabel: 'Xóa toàn bộ',
+      danger: true,
+      requireText: 'XOA',
+    })
+    if (!ok) {
       return
     }
     setError(null)
@@ -119,12 +136,24 @@ function QuestionBankPage() {
     }
   }
 
+  // Thay cau vua sua vao dung vi tri (giu thu tu theo ma) va mo san dap an de giang vien thay ket qua
+  function handleSaved(updated) {
+    setQuestions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+    setOpenId(updated.id)
+  }
+
+  const needle = normalize(query.trim())
+  const visible = questions.filter((q) =>
+    (examFilter === 'ALL' || q.examType === examFilter)
+    && (difficultyFilter === 'ALL' || q.difficulty === Number(difficultyFilter))
+    && (needle === '' || normalize(q.code).includes(needle) || normalize(q.content).includes(needle)))
+  const filtering = needle !== '' || examFilter !== 'ALL' || difficultyFilter !== 'ALL'
+
   const midterm = countByExam(questions, 'MIDTERM')
   const final = countByExam(questions, 'FINAL')
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <InstructorCourseNav course={course} />
+    <InstructorCourseNav course={course}>
 
       <section className={`mb-6 ${cardClass}`}>
         <h2 className="mb-2 text-lg font-semibold">Nhập câu hỏi từ Excel</h2>
@@ -179,8 +208,38 @@ function QuestionBankPage() {
           )}
         </div>
         {questions.length === 0 && <p className={mutedTextClass}>Chưa có câu hỏi nào. Tải file mẫu, điền rồi nhập vào.</p>}
+
+        {questions.length > 0 && (
+          <div className="mb-2 grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_10rem]">
+            <label className="relative block">
+              <span className="sr-only">Tìm theo mã hoặc nội dung</span>
+              <Icon name="search" className={`pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 ${mutedTextClass}`} />
+              <input className={`${inputClass} mt-0! pl-9`} type="search" placeholder="Tìm theo mã (Q002) hoặc nội dung..."
+                value={query} onChange={(event) => setQuery(event.target.value)} />
+            </label>
+            <select className={`${inputClass} mt-0!`} aria-label="Lọc theo đề" value={examFilter} onChange={(event) => setExamFilter(event.target.value)}>
+              <option value="ALL">Mọi loại đề</option>
+              {Object.entries(EXAM_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <select className={`${inputClass} mt-0!`} aria-label="Lọc theo mức độ" value={difficultyFilter} onChange={(event) => setDifficultyFilter(event.target.value)}>
+              <option value="ALL">Mọi mức độ</option>
+              {Object.entries(DIFFICULTY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </div>
+        )}
+        {filtering && (
+          <p className={`mb-2 flex flex-wrap items-center gap-3 text-sm ${mutedTextClass}`} role="status">
+            Hiển thị {visible.length}/{questions.length} câu
+            <button className="cursor-pointer text-teal-700 hover:underline dark:text-teal-400" type="button"
+              onClick={() => { setQuery(''); setExamFilter('ALL'); setDifficultyFilter('ALL') }}>
+              Bỏ lọc
+            </button>
+          </p>
+        )}
+        {filtering && visible.length === 0 && <p className={`py-3 ${mutedTextClass}`}>Không có câu nào khớp.</p>}
+
         <ul className="divide-y divide-slate-200 dark:divide-slate-700">
-          {questions.map((question) => (
+          {visible.map((question) => (
             <li key={question.id} className="py-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <button
@@ -196,9 +255,14 @@ function QuestionBankPage() {
                     {question.multipleChoice && ' · Nhiều đáp án'}
                   </span>
                 </button>
-                <button className={`${dangerButtonClass} px-2 py-1 text-sm`} type="button" onClick={() => handleDelete(question)}>
-                  Xóa
-                </button>
+                <div className="flex gap-2">
+                  <button className={`${secondaryButtonClass} px-2 py-1 text-sm`} type="button" onClick={() => setEditing(question)}>
+                    <Icon name="edit" className="mr-1" />Sửa
+                  </button>
+                  <button className={`${dangerButtonClass} px-2 py-1 text-sm`} type="button" onClick={() => handleDelete(question)}>
+                    Xóa
+                  </button>
+                </div>
               </div>
               {openId === question.id && (
                 <ol className="mt-2 space-y-1 pl-2 text-sm">
@@ -216,7 +280,13 @@ function QuestionBankPage() {
           ))}
         </ul>
       </section>
-    </main>
+
+      {/* key: sua cau khac -> hop thoai moi hoan toan (state lay lai tu cau moi) */}
+      {editing && (
+        <QuestionEditDialog key={editing.id} courseId={courseId} question={editing}
+          onSaved={handleSaved} onClose={() => setEditing(null)} />
+      )}
+    </InstructorCourseNav>
   )
 }
 

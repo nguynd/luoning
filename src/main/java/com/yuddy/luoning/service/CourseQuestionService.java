@@ -50,10 +50,11 @@ public class CourseQuestionService {
         this.notificationService = notificationService;
     }
 
-    // GET /qna?lessonId=19&q=jwt&page=0&size=10 - moi nhat truoc
+    // GET /qna?lessonId=19&q=jwt&status=unanswered&page=0&size=10 - moi nhat truoc
+    // status: null = tat ca, "unresolved" = chua giai dap, "unanswered" = chua co tra loi nao
     @Transactional(readOnly = true)
     public PageResponse<CourseQuestionResponse> getQuestions(Long courseId, Long lessonId, String keyword,
-            int page, int size, Long userId) {
+            String status, int page, int size, Long userId) {
         Course course = courseService.requireMember(courseId, userId);
         String trimmed = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
         // Tu khoa co san % hoac _ (ky tu dac biet cua LIKE) chi lam ket qua rong hon, khong nguy hiem:
@@ -62,7 +63,8 @@ public class CourseQuestionService {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 50),
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
         Long instructorId = course.getInstructor().getId();
-        return new PageResponse<>(questionRepository.search(courseId, lessonId, pattern, pageable)
+        return new PageResponse<>(questionRepository.search(courseId, lessonId, pattern,
+                "unresolved".equals(status), "unanswered".equals(status), pageable)
                 .map(q -> new CourseQuestionResponse(q, instructorId)));
     }
 

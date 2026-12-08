@@ -20,6 +20,9 @@ public class CourseResponse {
     private final double price;
     private final Long instructorId;
     private final String instructorName;
+    // Khoi "Giang vien" o trang khoa hoc (P3). Instructor da duoc nap de lay ten -> khong them truy van
+    private final String instructorAvatarUrl;
+    private final String instructorBio;
     private final CourseStatus status;
     // "IT" de loc/sua, "Công nghệ thông tin" de hien thi
     private final String category;
@@ -46,6 +49,8 @@ public class CourseResponse {
         this.price = course.getPrice();
         this.instructorId = course.getInstructor().getId();
         this.instructorName = course.getInstructor().getFullName();
+        this.instructorAvatarUrl = UserResponse.avatarUrl(course.getInstructor());
+        this.instructorBio = course.getInstructor().getBio();
         this.status = course.getStatus();
         this.category = course.getCategory().name();
         this.categoryLabel = course.getCategory().getLabel();
@@ -122,6 +127,14 @@ public class CourseResponse {
 
     public String getInstructorName() {
         return instructorName;
+    }
+
+    public String getInstructorAvatarUrl() {
+        return instructorAvatarUrl;
+    }
+
+    public String getInstructorBio() {
+        return instructorBio;
     }
 
     public CourseStatus getStatus() {

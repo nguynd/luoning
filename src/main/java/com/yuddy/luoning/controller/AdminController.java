@@ -1,11 +1,14 @@
 package com.yuddy.luoning.controller;
 
+import com.yuddy.luoning.dto.AdminDashboardResponse;
 import com.yuddy.luoning.dto.CourseResponse;
 import com.yuddy.luoning.dto.PageResponse;
 import com.yuddy.luoning.dto.RejectCourseRequest;
 import com.yuddy.luoning.dto.RegisterRequest;
 import com.yuddy.luoning.dto.UserResponse;
+import com.yuddy.luoning.entity.CourseStatus;
 import com.yuddy.luoning.entity.Role;
+import com.yuddy.luoning.service.AdminDashboardService;
 import com.yuddy.luoning.service.CourseService;
 import com.yuddy.luoning.service.UserService;
 import jakarta.validation.Valid;
@@ -28,9 +31,19 @@ public class AdminController {
     private final UserService userService;
     private final CourseService courseService;
 
-    public AdminController(UserService userService, CourseService courseService) {
+    private final AdminDashboardService adminDashboardService;
+
+    public AdminController(UserService userService, CourseService courseService,
+            AdminDashboardService adminDashboardService) {
+        this.adminDashboardService = adminDashboardService;
         this.userService = userService;
         this.courseService = courseService;
+    }
+
+    // Trang tong quan admin: nguoi dung theo vai tro, hoat dong 24h, khoa theo trang thai, luot hoc, tien
+    @GetMapping("/dashboard")
+    public AdminDashboardResponse getDashboard() {
+        return adminDashboardService.getDashboard();
     }
 
     @PostMapping("/instructors")
@@ -39,13 +52,14 @@ public class AdminController {
         return userService.createInstructor(request);
     }
 
-    // GET /api/admin/users hoac /api/admin/users?role=INSTRUCTOR
+    // GET /api/admin/users, ?role=INSTRUCTOR, ?q=nguyen (tim theo ten hoac email), co the ket hop
     @GetMapping("/users")
     public PageResponse<UserResponse> getUsers(@RequestParam(required = false) Role role,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
 
-        return userService.getUsers(role, page, size);
+        return userService.getUsers(role, q, page, size);
     }
 
     @PutMapping("/users/{id}/lock")
@@ -59,6 +73,15 @@ public class AdminController {
     }
 
     // ===== Kiem duyet khoa hoc =====
+
+    // GET /api/admin/courses?status=PUBLISHED&q=java&page=0&size=20 - moi khoa hoc (moi trang thai)
+    @GetMapping("/courses")
+    public PageResponse<CourseResponse> getCourses(@RequestParam(required = false) CourseStatus status,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return courseService.getAllCoursesForAdmin(status, q, page, size);
+    }
 
     // Hang cho duyet, gui truoc hien truoc
     @GetMapping("/courses/pending")

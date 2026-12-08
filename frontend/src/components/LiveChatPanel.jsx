@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { cardClass, inputClass, mutedTextClass, primaryButtonClass } from '../styles'
+import Icon from './Icon'
 import { getErrorMessage } from '../utils/errors'
 
 const MAX_LENGTH = 500 // trung @Size cua ChatMessageRequest
@@ -9,8 +10,8 @@ function formatTime(isoString) {
   return new Date(isoString).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 }
 
-// Khung chat trong phong hoc (L3)
-function LiveChatPanel({ messages, currentUserId, canSend, onSend }) {
+// Khung chat trong phong hoc (L3). onHide: nut X an chat (giong YouTube). fill: toan man hinh -> cao het, khong bo goc
+function LiveChatPanel({ messages, currentUserId, canSend, onSend, onHide, fill = false }) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState(null)
@@ -52,8 +53,15 @@ function LiveChatPanel({ messages, currentUserId, canSend, onSend }) {
 
   return (
     // lg: cao bang khung video; dien thoai: nam duoi video, cao co dinh
-    <section className={`flex h-96 flex-col p-0! lg:h-full ${cardClass}`} aria-label="Trò chuyện">
-      <h2 className="border-b border-slate-200 px-4 py-3 font-semibold dark:border-slate-700">Trò chuyện</h2>
+    <section className={`flex flex-col p-0! ${fill ? 'h-full rounded-none!' : 'h-96 lg:h-full'} ${cardClass}`} aria-label="Trò chuyện">
+      <div className="flex items-center justify-between border-b border-slate-200 py-2 pr-2 pl-4 dark:border-slate-700">
+        <h2 className="font-semibold">Trò chuyện</h2>
+        {onHide && (
+          <button aria-label="Ẩn trò chuyện" className="cursor-pointer rounded-md p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700" title="Ẩn trò chuyện (c)" type="button" onClick={onHide}>
+            <Icon name="close" />
+          </button>
+        )}
+      </div>
       {/* aria-live: trinh doc man hinh doc tin moi ma nguoi dung khong can di chuyen toi */}
       <ol ref={listRef} onScroll={handleScroll} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
         {messages.length === 0 && <li className={`text-sm ${mutedTextClass}`}>Chưa có tin nhắn nào.</li>}

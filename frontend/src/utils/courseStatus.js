@@ -13,6 +13,11 @@ const STATUS_CLASSES = {
   ARCHIVED: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200',
 }
 
+// Chi mau (khong kich thuoc): dung cho nhan tron tren anh bia (CourseCard badgeClass)
+export function statusColorClass(status) {
+  return STATUS_CLASSES[status] ?? ''
+}
+
 export function statusBadgeClass(status) {
   return `rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${STATUS_CLASSES[status] ?? ''}`
 }

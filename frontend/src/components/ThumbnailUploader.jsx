@@ -82,8 +82,7 @@ function ThumbnailUploader({ course, onChange }) {
   }
 
   return (
-    <div className="mb-6">
-      <p className="mb-2 text-sm font-semibold">Ảnh bìa</p>
+    <div>
       <ErrorAlert error={error} fallback="Không tải được ảnh bìa" />
       <div className="grid gap-4 sm:grid-cols-[240px_1fr] sm:items-center">
         <CourseThumbnail className="rounded-md" url={course.thumbnailUrl} title={course.title} category={course.category} eager />

@@ -14,6 +14,7 @@ public record CourseQuestionResponse(
         String body,
         Long authorId,
         String authorName,
+        String authorAvatarUrl,
         boolean authorIsInstructor,
         Long lessonId,
         Integer lessonOrderIndex,
@@ -24,7 +25,7 @@ public record CourseQuestionResponse(
 
     public CourseQuestionResponse(CourseQuestion q, Long instructorId) {
         this(q.getId(), q.getTitle(), q.getBody(), q.getAuthor().getId(), q.getAuthor().getFullName(),
-                q.getAuthor().getId().equals(instructorId),
+                UserResponse.avatarUrl(q.getAuthor()), q.getAuthor().getId().equals(instructorId),
                 lessonId(q.getLesson()), q.getLesson() == null ? null : q.getLesson().getOrderIndex(),
                 q.getLesson() == null ? null : q.getLesson().getTitle(),
                 q.isResolved(), q.getAnswerCount(), q.getCreatedAt());

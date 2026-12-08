@@ -4,6 +4,7 @@ import ErrorAlert from './ErrorAlert'
 import { cardClass, dangerButtonClass, inputClass, mutedTextClass, primaryButtonClass, secondaryButtonClass } from '../styles'
 import { formatDuration } from '../utils/format'
 import LessonMaterialsPanel from './LessonMaterialsPanel'
+import { useConfirm } from '../context/DialogContext'
 
 const smallButton = 'px-2 py-1 text-sm'
 // O nhap nam cung hang voi nut: bo khoang cach phia tren cua inputClass
@@ -13,6 +14,7 @@ const rowInputClass = inputClass.replace('mt-1.5 ', '')
 // Quan ly bai giang cua 1 khoa (F2c): them, doi ten, xem thu, sap xep, tai video mp4, xoa.
 // onLessonsChange(count): bao trang cha so bai (vd "Gui duyet" can >= 1 bai)
 function LessonManager({ courseId, onLessonsChange }) {
+  const confirm = useConfirm()
   const [lessons, setLessons] = useState(null)
   const [error, setError] = useState(null)
   const [newTitle, setNewTitle] = useState('')
@@ -97,9 +99,9 @@ function LessonManager({ courseId, onLessonsChange }) {
     })
   }
 
-  function handleDelete(lesson) {
+  async function handleDelete(lesson) {
     // Xoa bai la xoa luon video va tien do hoc cua hoc vien -> hoi lai
-    if (!window.confirm(`Xóa bài "${lesson.title}"? Video và tiến độ học của học viên ở bài này cũng bị xóa.`)) {
+    if (!(await confirm({ title: `Xóa bài "${lesson.title}"?`, message: 'Video, tài liệu và tiến độ học của học viên ở bài này cũng bị xóa. Không hoàn tác được.', confirmLabel: 'Xóa bài', danger: true }))) {
       return
     }
     return run(lesson.id, async () => {
@@ -141,7 +143,7 @@ function LessonManager({ courseId, onLessonsChange }) {
   }
 
   return (
-    <section className={`mt-6 ${cardClass}`}>
+    <section className={cardClass}>
       <h2 className="mb-1 text-lg font-semibold">Bài giảng</h2>
       <p className={`mb-4 text-sm ${mutedTextClass}`}>
         Thời lượng được đọc tự động từ file mp4. Bài "Xem thử" mở cho mọi người, kể cả khách chưa đăng ký.

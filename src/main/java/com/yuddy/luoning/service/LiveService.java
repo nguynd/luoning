@@ -94,7 +94,8 @@ public class LiveService {
         String token = liveKitTokenService.createToken("user-" + userId, user.getFullName(),
                 session.getRoomName(), isInstructor);
         return new LiveTokenResponse(serverUrl, session.getRoomName(), token, isInstructor,
-                session.getDurationMinutes(), session.getAutoEndAt(autoEndGrace));
+                session.getDurationMinutes(), session.getAutoEndAt(autoEndGrace), session.getTitle(),
+                session.getStartedAt());
     }
 
     // ---------- Chi giang vien cua khoa ----------

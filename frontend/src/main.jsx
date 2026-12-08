@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
+import { DialogProvider } from './context/DialogContext'
 // Font dong goi san trong du an (giay phep OFL): demo khong phu thuoc mang.
 // Montserrat cho logo / tieu de / nut; Be Vietnam Pro cho noi dung (de doc, thiet ke cho tieng Viet)
 import '@fontsource/montserrat/600.css'
@@ -18,7 +19,9 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <App />
+        <DialogProvider>
+          <App />
+        </DialogProvider>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,
