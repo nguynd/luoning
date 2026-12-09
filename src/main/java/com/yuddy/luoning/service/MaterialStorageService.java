@@ -36,7 +36,7 @@ public class MaterialStorageService {
         try {
             Files.createDirectories(this.materialDir);
         } catch (IOException e) {
-            throw new UncheckedIOException("Khong tao duoc thu muc tai lieu: " + this.materialDir, e);
+            throw new UncheckedIOException("Không tạo được thư mục tài liệu: " + this.materialDir, e);
         }
     }
 
@@ -46,17 +46,17 @@ public class MaterialStorageService {
             throw ApiException.badRequest("File rong");
         }
         if (file.getSize() > maxSize.toBytes()) {
-            throw ApiException.badRequest("Tai lieu toi da " + maxSize.toMegabytes() + " MB");
+            throw ApiException.badRequest("Tài liệu tối đa " + maxSize.toMegabytes() + " MB");
         }
         // KHONG tin duoi file / Content-Type (client tu khai): doc 5 byte dau
         if (!isPdf(file)) {
-            throw ApiException.badRequest("Chi chap nhan file PDF");
+            throw ApiException.badRequest("Chỉ chấp nhận file PDF");
         }
         String fileName = UUID.randomUUID() + ".pdf";
         try {
             file.transferTo(materialDir.resolve(fileName));
         } catch (IOException e) {
-            throw new UncheckedIOException("Khong luu duoc tai lieu", e);
+            throw new UncheckedIOException("Không lưu được tài liệu", e);
         }
         return fileName;
     }
@@ -65,14 +65,14 @@ public class MaterialStorageService {
         try (InputStream in = file.getInputStream()) {
             return Arrays.equals(in.readNBytes(PDF_MAGIC.length), PDF_MAGIC);
         } catch (IOException e) {
-            throw new UncheckedIOException("Khong doc duoc file", e);
+            throw new UncheckedIOException("Không đọc được file", e);
         }
     }
 
     public Resource load(String fileName) {
         Resource resource = new FileSystemResource(materialDir.resolve(fileName));
         if (!resource.exists()) {
-            throw ApiException.notFound("Khong tim thay file tai lieu");
+            throw ApiException.notFound("Không tìm thấy file tài liệu");
         }
         return resource;
     }
@@ -85,7 +85,7 @@ public class MaterialStorageService {
                 try {
                     Files.deleteIfExists(materialDir.resolve(fileName));
                 } catch (IOException e) {
-                    throw new UncheckedIOException("Khong xoa duoc file tai lieu", e);
+                    throw new UncheckedIOException("Không xóa được file tài liệu", e);
                 }
             }
         });

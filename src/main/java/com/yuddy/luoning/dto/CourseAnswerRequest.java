@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 
 // Tra loi 1 cau hoi trong Hoi dap (ten khac AnswerRequest: AnswerRequest la NOP DAP AN bai thi)
 public record CourseAnswerRequest(
-        @NotBlank(message = "Noi dung khong duoc de trong")
-        @Size(max = CourseAnswer.MAX_BODY_LENGTH, message = "Noi dung toi da 5000 ky tu")
+        @NotBlank(message = "Nội dung không được để trống")
+        @Size(max = CourseAnswer.MAX_BODY_LENGTH, message = "Nội dung tối đa 5000 ký tự")
         String body) {
 }

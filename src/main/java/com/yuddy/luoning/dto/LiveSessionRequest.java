@@ -11,7 +11,7 @@ import java.time.Instant;
 
 // scheduledAt dang ISO-8601, vi du "2026-11-20T13:00:00Z" (Z = gio UTC)
 public record LiveSessionRequest(
-        @NotBlank(message = "Tieu de khong duoc de trong") @Size(max = 200, message = "Tieu de toi da 200 ky tu") String title,
-        @NotNull(message = "Thieu thoi gian bat dau") Instant scheduledAt,
-        @Min(value = 15, message = "Toi thieu 15 phut") @Max(value = LiveSession.MAX_DURATION_MINUTES, message = "Toi da 480 phut") int durationMinutes) {
+        @NotBlank(message = "Tiêu đề không được để trống") @Size(max = 200, message = "Tiêu đề tối đa 200 ký tự") String title,
+        @NotNull(message = "Thiếu thời gian bắt đầu") Instant scheduledAt,
+        @Min(value = 15, message = "Tối thiểu 15 phút") @Max(value = LiveSession.MAX_DURATION_MINUTES, message = "Tối đa 480 phút") int durationMinutes) {
 }

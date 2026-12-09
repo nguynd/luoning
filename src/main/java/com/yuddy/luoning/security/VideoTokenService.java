@@ -39,7 +39,7 @@ public class VideoTokenService {
         // Chi chap nhan token co purpose = video
         OAuth2TokenValidator<Jwt> isVideoToken = jwt -> PURPOSE_VIDEO.equals(jwt.getClaimAsString(PURPOSE_CLAIM))
                 ? OAuth2TokenValidatorResult.success()
-                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Khong phai token video", null));
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Không phải token video", null));
 
         this.videoDecoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
@@ -67,10 +67,10 @@ public class VideoTokenService {
         try {
             jwt = videoDecoder.decode(token);
         } catch (JwtException e) {
-            throw ApiException.forbidden("Link video khong hop le hoac da het han");
+            throw ApiException.forbidden("Link video không hợp lệ hoặc đã hết hạn");
         }
         if (!lessonId.toString().equals(jwt.getClaimAsString(LESSON_CLAIM))) {
-            throw ApiException.forbidden("Link video khong danh cho bai giang nay");
+            throw ApiException.forbidden("Link video không dành cho bài giảng này");
         }
     }
 }

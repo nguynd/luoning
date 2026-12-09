@@ -48,7 +48,7 @@ public class ExamConfigService {
 
         int[] wanted = { request.level1Count(), request.level2Count(), request.level3Count() };
         if (wanted[0] + wanted[1] + wanted[2] == 0) {
-            throw ApiException.badRequest("De thi phai co it nhat 1 cau");
+            throw ApiException.badRequest("Đề thi phải có ít nhất 1 câu");
         }
 
         // Gom loi ca 3 muc mot lan, giong cach import
@@ -57,11 +57,11 @@ public class ExamConfigService {
         for (int i = 0; i < LEVELS; i++) {
             if (wanted[i] > available[i]) {
                 errors.add("Muc do " + (i + 1) + ": can " + wanted[i]
-                        + " cau nhung ngan hang chi co " + available[i] + " cau");
+                        + " câu nhưng ngân hàng chỉ có " + available[i] + " cau");
             }
         }
         if (!errors.isEmpty()) {
-            throw ApiException.badRequest("Ngan hang khong du cau hoi", errors);
+            throw ApiException.badRequest("Ngân hàng không đủ câu hỏi", errors);
         }
 
         // Upsert: co roi thi sua, chua co thi tao
@@ -81,7 +81,7 @@ public class ExamConfigService {
     // BOTH la loai cua cau hoi, khong phai cua de thi
     private void checkExamType(ExamType examType) {
         if (examType == ExamType.BOTH) {
-            throw ApiException.badRequest("Loai de chi duoc la MIDTERM hoac FINAL");
+            throw ApiException.badRequest("Loại đề chỉ được là MIDTERM hoặc FINAL");
         }
     }
 

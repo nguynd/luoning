@@ -59,7 +59,7 @@ public class ChatService {
         MemberSession access = liveService.requireMemberSession(courseId, sessionId, userId);
         LiveSession session = access.session();
         if (!liveService.isLive(session)) {
-            throw ApiException.conflict("Buoi hoc chua bat dau hoac da ket thuc");
+            throw ApiException.conflict("Buổi học chưa bắt đầu hoặc đã kết thúc");
         }
 
         // Chong spam don gian: toi da 1 tin moi giay cho moi nguoi
@@ -67,7 +67,7 @@ public class ChatService {
                 .filter(last -> last.getCreatedAt().plus(MIN_INTERVAL).isAfter(Instant.now()))
                 .ifPresent(last -> {
                     throw new ApiException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS,
-                            "Ban gui tin qua nhanh, vui long cho mot chut");
+                            "Bạn gửi tin quá nhanh, vui lòng chờ một chút");
                 });
 
         ChatMessage message = chatMessageRepository.save(

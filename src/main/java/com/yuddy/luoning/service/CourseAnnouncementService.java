@@ -85,13 +85,13 @@ public class CourseAnnouncementService {
     private Course requireModerator(Long courseId, Long userId) {
         Course course = courseService.requireMember(courseId, userId);
         if (!courseService.isModerator(course, userId)) {
-            throw ApiException.forbidden("Chi giang vien cua khoa moi dang cap nhat duoc");
+            throw ApiException.forbidden("Chỉ giảng viên của khóa mới đăng cập nhật được");
         }
         return course;
     }
 
     private CourseAnnouncement findAnnouncement(Long courseId, Long announcementId) {
         return announcementRepository.findByIdAndCourseId(announcementId, courseId)
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay ban cap nhat"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy bản cập nhật"));
     }
 }

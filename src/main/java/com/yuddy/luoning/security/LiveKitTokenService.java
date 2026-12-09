@@ -32,7 +32,7 @@ public class LiveKitTokenService {
             @Value("${app.livekit.api-secret}") String apiSecret) {
         if (apiSecret.length() < 32) {
             // Bao loi ngay luc khoi dong, de khong phat hien muon khi dang livestream
-            throw new IllegalStateException("app.livekit.api-secret phai dai it nhat 32 ky tu");
+            throw new IllegalStateException("app.livekit.api-secret phải dài ít nhất 32 ký tự");
         }
         this.apiKey = apiKey;
         this.encoder = new NimbusJwtEncoder(new ImmutableSecret<>(

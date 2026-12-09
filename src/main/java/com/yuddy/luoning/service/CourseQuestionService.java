@@ -75,7 +75,7 @@ public class CourseQuestionService {
         if (request.lessonId() != null) {
             // Bai phai thuoc dung khoa nay (khong gan cau hoi vao bai cua khoa khac)
             lesson = lessonRepository.findByIdAndCourseId(request.lessonId(), courseId)
-                    .orElseThrow(() -> ApiException.badRequest("Bai giang khong thuoc khoa hoc nay"));
+                    .orElseThrow(() -> ApiException.badRequest("Bài giảng không thuộc khóa học này"));
         }
         CourseQuestion question = questionRepository.save(new CourseQuestion(course, lesson,
                 userService.getById(userId), request.title().trim(), request.body().trim()));
@@ -128,7 +128,7 @@ public class CourseQuestionService {
         Course course = courseService.requireMember(courseId, userId);
         CourseQuestion question = findQuestion(courseId, questionId);
         if (!question.getAuthor().getId().equals(userId) && !courseService.isModerator(course, userId)) {
-            throw ApiException.forbidden("Chi nguoi hoi hoac giang vien moi danh dau duoc");
+            throw ApiException.forbidden("Chỉ người hỏi hoặc giảng viên mới đánh dấu được");
         }
         question.setResolved(resolved); // dirty checking -> UPDATE khi commit
         return new CourseQuestionResponse(question, course.getInstructor().getId());
@@ -140,7 +140,7 @@ public class CourseQuestionService {
         Course course = courseService.requireMember(courseId, userId);
         CourseQuestion question = findQuestion(courseId, questionId);
         if (!question.getAuthor().getId().equals(userId) && !courseService.isModerator(course, userId)) {
-            throw ApiException.forbidden("Ban khong co quyen xoa cau hoi nay");
+            throw ApiException.forbidden("Bạn không có quyền xóa câu hỏi này");
         }
         answerRepository.deleteByQuestionId(questionId); // con truoc, cha sau (khoa ngoai)
         questionRepository.delete(question);
@@ -151,9 +151,9 @@ public class CourseQuestionService {
         Course course = courseService.requireMember(courseId, userId);
         findQuestion(courseId, questionId);
         CourseAnswer answer = answerRepository.findByIdAndQuestionId(answerId, questionId)
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay cau tra loi"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy câu trả lời"));
         if (!answer.getAuthor().getId().equals(userId) && !courseService.isModerator(course, userId)) {
-            throw ApiException.forbidden("Ban khong co quyen xoa cau tra loi nay");
+            throw ApiException.forbidden("Bạn không có quyền xóa câu trả lời này");
         }
         answerRepository.delete(answer);
         questionRepository.addAnswerCount(questionId, -1);
@@ -162,6 +162,6 @@ public class CourseQuestionService {
     // Cau hoi phai thuoc dung khoa tren URL -> doan id cau hoi cua khoa khac nhan 404
     private CourseQuestion findQuestion(Long courseId, Long questionId) {
         return questionRepository.findByIdAndCourseId(questionId, courseId)
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay cau hoi"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy câu hỏi"));
     }
 }

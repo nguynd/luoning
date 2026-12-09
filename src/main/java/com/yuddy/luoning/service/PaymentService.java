@@ -87,13 +87,13 @@ public class PaymentService {
     public CreatePaymentResponse createPayment(Long courseId, Long userId, String clientIp) {
         Course course = courseService.findCourse(courseId);
         if (course.getStatus() != CourseStatus.PUBLISHED) {
-            throw ApiException.notFound("Khong tim thay khoa hoc");
+            throw ApiException.notFound("Không tìm thấy khóa học");
         }
         if (course.getPrice() <= 0) {
-            throw ApiException.badRequest("Khoa hoc mien phi, hay dang ky truc tiep");
+            throw ApiException.badRequest("Khóa học miễn phí, hãy đăng ký trực tiếp");
         }
         if (enrollmentRepository.existsByUserIdAndCourseId(userId, courseId)) {
-            throw ApiException.conflict("Ban da dang ky khoa hoc nay");
+            throw ApiException.conflict("Bạn đã đăng ký khóa học này");
         }
 
         // Chot gia LUC TAO DON: IPN doi chieu voi so nay (giang vien doi gia giua chung khong anh huong)
@@ -108,7 +108,7 @@ public class PaymentService {
         // Don cua nguoi khac -> 404 (khong cho biet don do co ton tai)
         return paymentRepository.findByIdAndUserId(paymentId, userId)
                 .map(payment -> new PaymentResponse(payment, expiredBefore()))
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay giao dich"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy giao dịch"));
     }
 
     // Lich su thanh toan cua hoc vien (V4), moi nhat len dau

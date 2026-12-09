@@ -46,7 +46,7 @@ public final class VnPaySigner {
             mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
             return HexFormat.of().formatHex(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Khong tao duoc HMAC-SHA512", e);
+            throw new IllegalStateException("Không tạo được HMAC-SHA512", e);
         }
     }
 

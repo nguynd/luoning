@@ -32,30 +32,30 @@ public class ImageStorageService {
         try {
             Files.createDirectories(this.imageDir);
         } catch (IOException e) {
-            throw new UncheckedIOException("Khong tao duoc thu muc anh: " + this.imageDir, e);
+            throw new UncheckedIOException("Không tạo được thư mục ảnh: " + this.imageDir, e);
         }
     }
 
     public String store(MultipartFile file) {
         if (file.isEmpty()) {
-            throw ApiException.badRequest("File anh rong");
+            throw ApiException.badRequest("File ảnh rỗng");
         }
         if (file.getSize() > maxSize.toBytes()) {
-            throw ApiException.badRequest("Anh toi da " + maxSize.toMegabytes() + " MB");
+            throw ApiException.badRequest("Ảnh tối đa " + maxSize.toMegabytes() + " MB");
         }
 
         // KHONG tin Content-Type (do client tu khai, sua duoc).
         // Doc vai byte dau cua file ("magic bytes") de biet that su la loai gi.
         String extension = detectExtension(file);
         if (extension == null) {
-            throw ApiException.badRequest("Chi chap nhan anh JPG, PNG hoac WEBP");
+            throw ApiException.badRequest("Chỉ chấp nhận ảnh JPG, PNG hoặc WEBP");
         }
 
         String fileName = UUID.randomUUID() + extension;
         try {
             file.transferTo(imageDir.resolve(fileName));
         } catch (IOException e) {
-            throw new UncheckedIOException("Khong luu duoc file anh", e);
+            throw new UncheckedIOException("Không lưu được file ảnh", e);
         }
         return fileName;
     }
@@ -65,7 +65,7 @@ public class ImageStorageService {
         try (InputStream in = file.getInputStream()) {
             head = in.readNBytes(12);
         } catch (IOException e) {
-            throw new UncheckedIOException("Khong doc duoc file anh", e);
+            throw new UncheckedIOException("Không đọc được file ảnh", e);
         }
         // JPEG: FF D8 FF
         if (head.length >= 3 && (head[0] & 0xFF) == 0xFF && (head[1] & 0xFF) == 0xD8 && (head[2] & 0xFF) == 0xFF) {
@@ -86,7 +86,7 @@ public class ImageStorageService {
     public Resource load(String fileName) {
         Resource resource = new FileSystemResource(imageDir.resolve(fileName));
         if (!resource.exists()) {
-            throw ApiException.notFound("Khong tim thay anh");
+            throw ApiException.notFound("Không tìm thấy ảnh");
         }
         return resource;
     }
@@ -99,7 +99,7 @@ public class ImageStorageService {
                 try {
                     Files.deleteIfExists(imageDir.resolve(fileName));
                 } catch (IOException e) {
-                    throw new UncheckedIOException("Khong xoa duoc file anh", e);
+                    throw new UncheckedIOException("Không xóa được file ảnh", e);
                 }
             }
         });

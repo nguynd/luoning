@@ -109,7 +109,7 @@ public class NotificationService {
             case COURSE_APPROVED -> "Khóa " + title + " đã được duyệt và xuất bản";
             case COURSE_REJECTED -> "Khóa " + title + " chưa được duyệt: " + reason;
             case COURSE_TAKEN_DOWN -> "Khóa " + title + " đã bị admin gỡ: " + reason;
-            default -> throw new IllegalArgumentException("Khong phai loai ket qua kiem duyet: " + type);
+            default -> throw new IllegalArgumentException("Không phải loại kết quả kiểm duyệt: " + type);
         };
         notifyUser(course.getInstructor().getId(), type, course, message, instructorLink(course, ""));
         if (type != NotificationType.COURSE_TAKEN_DOWN) {
@@ -140,7 +140,7 @@ public class NotificationService {
     @Transactional
     public NotificationResponse markRead(Long userId, Long notificationId) {
         Notification notification = notificationRepository.findByIdAndRecipientId(notificationId, userId)
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay thong bao"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy thông báo"));
         notification.setRead(true);
         return new NotificationResponse(notification);
     }

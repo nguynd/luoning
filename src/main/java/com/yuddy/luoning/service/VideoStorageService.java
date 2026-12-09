@@ -34,7 +34,7 @@ public class VideoStorageService {
         try {
             Files.createDirectories(this.videoDir);
         } catch (IOException e) {
-            throw new UncheckedIOException("Khong tao duoc thu muc video: " + this.videoDir, e);
+            throw new UncheckedIOException("Không tạo được thư mục video: " + this.videoDir, e);
         }
     }
 
@@ -44,7 +44,7 @@ public class VideoStorageService {
             throw ApiException.badRequest("File video rong");
         }
         if (!MP4.equals(file.getContentType())) {
-            throw ApiException.badRequest("Chi chap nhan video mp4");
+            throw ApiException.badRequest("Chỉ chấp nhận video mp4");
         }
 
         String fileName = UUID.randomUUID() + ".mp4";
@@ -56,11 +56,11 @@ public class VideoStorageService {
             duration = Mp4Duration.readSeconds(target);
         } catch (IOException e) {
             delete(fileName);
-            throw new UncheckedIOException("Khong luu duoc file video", e);
+            throw new UncheckedIOException("Không lưu được file video", e);
         }
         if (duration == null) {
             delete(fileName); // file khong hop le thi khong de rac lai tren o dia
-            throw ApiException.badRequest("File khong phai video mp4 hop le hoac khong doc duoc thoi luong");
+            throw ApiException.badRequest("File không phải video mp4 hợp lệ hoặc không đọc được thời lượng");
         }
         return new StoredVideo(fileName, duration);
     }
@@ -68,7 +68,7 @@ public class VideoStorageService {
     public Resource load(String fileName) {
         Resource resource = new FileSystemResource(videoDir.resolve(fileName));
         if (!resource.exists()) {
-            throw ApiException.notFound("Khong tim thay file video");
+            throw ApiException.notFound("Không tìm thấy file video");
         }
         return resource;
     }
@@ -88,7 +88,7 @@ public class VideoStorageService {
         try {
             Files.deleteIfExists(videoDir.resolve(fileName));
         } catch (IOException e) {
-            throw new UncheckedIOException("Khong xoa duoc file video", e);
+            throw new UncheckedIOException("Không xóa được file video", e);
         }
     }
 }

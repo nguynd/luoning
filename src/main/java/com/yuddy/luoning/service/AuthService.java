@@ -44,11 +44,11 @@ public class AuthService {
         // Cung mot thong bao cho ca 2 truong hop de khong lo email nao da ton tai
         User user = userRepository.findByEmail(email)
                 .filter(u -> passwordEncoder.matches(request.getPassword(), u.getPassword()))
-                .orElseThrow(() -> ApiException.unauthorized("Email hoac mat khau khong dung"));
+                .orElseThrow(() -> ApiException.unauthorized("Email hoặc mật khẩu không đúng"));
 
         // Kiem tra sau khi dung mat khau, de nguoi la khong do duoc tai khoan nao bi khoa
         if (user.isLocked()) {
-            throw ApiException.forbidden("Tai khoan da bi khoa");
+            throw ApiException.forbidden("Tài khoản đã bị khóa");
         }
         userRepository.touchLastActive(user.getId(), java.time.Instant.now()); // dang nhap cung la "hoat dong"
 
@@ -62,10 +62,10 @@ public class AuthService {
         User user = userService.getById(userId);
         // 400 (KHONG phai 401): FE coi 401 la "het phien" -> tu dang xuat. Go sai mat khau cu khong phai het phien
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
-            throw ApiException.badRequest("Mat khau hien tai khong dung");
+            throw ApiException.badRequest("Mật khẩu hiện tại không đúng");
         }
         if (passwordEncoder.matches(request.newPassword(), user.getPassword())) {
-            throw ApiException.badRequest("Mat khau moi phai khac mat khau hien tai");
+            throw ApiException.badRequest("Mật khẩu mới phải khác mật khẩu hiện tại");
         }
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         user.setPasswordChangedAt(Instant.now());

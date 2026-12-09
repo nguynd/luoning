@@ -88,7 +88,7 @@ public class Enrollment {
         return switch (examType) {
             case MIDTERM -> midtermScore;
             case FINAL -> finalScore;
-            default -> throw new IllegalArgumentException("Loai de khong hop le: " + examType);
+            default -> throw new IllegalArgumentException("Loại đề không hợp lệ: " + examType);
         };
     }
 
@@ -97,7 +97,7 @@ public class Enrollment {
         switch (examType) {
             case MIDTERM -> midtermScore = score;
             case FINAL -> finalScore = score;
-            default -> throw new IllegalArgumentException("Loai de khong hop le: " + examType);
+            default -> throw new IllegalArgumentException("Loại đề không hợp lệ: " + examType);
         }
     }
 }

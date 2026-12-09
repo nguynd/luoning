@@ -5,6 +5,6 @@ import jakarta.validation.constraints.NotBlank;
 
 public record ForgotPasswordRequest(
         @NotBlank(message = "Nhap email")
-        @Email(message = "Email khong hop le")
+        @Email(message = "Email không hợp lệ")
         String email) {
 }

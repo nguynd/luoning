@@ -4,6 +4,7 @@
 .git
 target
 uploads
+uploads-docker
 seed-videos
 frontend
 docs

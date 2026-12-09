@@ -49,16 +49,16 @@ public class EnrollmentService {
 
         // Chi dang ky moi duoc khoa dang ban
         if (course.getStatus() != CourseStatus.PUBLISHED) {
-            throw ApiException.notFound("Khong tim thay khoa hoc");
+            throw ApiException.notFound("Không tìm thấy khóa học");
         }
 
         if (enrollmentRepository.existsByUserIdAndCourseId(userId, courseId)) {
-            throw ApiException.conflict("Ban da dang ky khoa hoc nay");
+            throw ApiException.conflict("Bạn đã đăng ký khóa học này");
         }
         // Khoa co phi: chi vao hoc duoc sau khi VNPay xac nhan thanh toan (IPN), khong dang ky thang.
         // 402 Payment Required: ma HTTP danh rieng cho "can tra tien"
         if (course.getPrice() > 0) {
-            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "Khoa hoc co phi, vui long thanh toan qua VNPay");
+            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "Khóa học có phí, vui lòng thanh toán qua VNPay");
         }
 
         User user = userService.getById(userId);

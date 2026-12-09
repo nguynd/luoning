@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 
 public class CourseStatusRequest {
 
-    @NotNull(message = "Trang thai khong duoc de trong")
+    @NotNull(message = "Trạng thái không được để trống")
     private CourseStatus status;
 
     public CourseStatus getStatus() {

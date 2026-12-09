@@ -44,7 +44,7 @@ public class LessonMaterialService {
     public LessonMaterialResponse upload(Long courseId, Long lessonId, MultipartFile file, Long userId) {
         Lesson lesson = lessonService.findOwnedLesson(courseId, lessonId, userId);
         if (materialRepository.countByLessonId(lessonId) >= LessonMaterial.MAX_PER_LESSON) {
-            throw ApiException.badRequest("Moi bai toi da " + LessonMaterial.MAX_PER_LESSON + " tai lieu");
+            throw ApiException.badRequest("Mỗi bài tối đa " + LessonMaterial.MAX_PER_LESSON + " tài liệu");
         }
         String fileName = storageService.store(file); // kiem tra %PDF- + dung luong
         LessonMaterial material = materialRepository.save(
@@ -69,7 +69,7 @@ public class LessonMaterialService {
 
     private LessonMaterial findMaterial(Long lessonId, Long materialId) {
         return materialRepository.findByIdAndLessonId(materialId, lessonId)
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay tai lieu"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy tài liệu"));
     }
 
     // "C:\fakepath\Slide bai 1.pdf" (mot so trinh duyet cu gui ca duong dan) -> "Slide bai 1.pdf";

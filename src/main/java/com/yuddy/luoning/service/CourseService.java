@@ -121,7 +121,7 @@ public class CourseService {
             case "top-rated" -> courseRepository.findTopRatedIds(CourseStatus.PUBLISHED, featuredMinReviews, top);
             case "popular" -> courseRepository.findMostPopularIds(CourseStatus.PUBLISHED, top);
             case "newest" -> courseRepository.findNewestIds(CourseStatus.PUBLISHED, top);
-            default -> throw ApiException.badRequest("type chi duoc la top-rated, popular hoac newest");
+            default -> throw ApiException.badRequest("type chỉ được là top-rated, popular hoặc newest");
         };
         if (ids.isEmpty()) {
             return List.of();
@@ -230,7 +230,7 @@ public class CourseService {
                 || isAdmin(viewerId))) {
             return course;
         }
-        throw ApiException.notFound("Khong tim thay khoa hoc");
+        throw ApiException.notFound("Không tìm thấy khóa học");
     }
 
     // Them 1 cau SQL, nhung chi chay khi khoa CHUA xuat ban va nguoi xem khong phai chu/hoc vien
@@ -241,13 +241,13 @@ public class CourseService {
     public Course requireMember(Long courseId, Long userId) {
         Course course = findVisibleCourse(courseId, userId);
         if (userId == null) {
-            throw ApiException.unauthorized("Dang nhap de xem noi dung nay");
+            throw ApiException.unauthorized("Đăng nhập để xem nội dung này");
         }
         boolean member = course.getInstructor().getId().equals(userId)
                 || isAdmin(userId)
                 || enrollmentRepository.existsByUserIdAndCourseId(userId, courseId);
         if (!member) {
-            throw ApiException.forbidden("Ban chua dang ky khoa hoc nay");
+            throw ApiException.forbidden("Bạn chưa đăng ký khóa học này");
         }
         return course;
     }
@@ -263,7 +263,7 @@ public class CourseService {
 
     public Course findCourse(Long id) {
         return courseRepository.findById(id)
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay khoa hoc"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy khóa học"));
     }
 
     public Course findOwnedCourse(Long id, Long userId) {
@@ -302,17 +302,17 @@ public class CourseService {
         Course course = findOwnedCourse(id, currentUserId);
 
         if (!allowedTransitions(course).contains(newStatus)) {
-            throw ApiException.conflict("Khong the chuyen khoa hoc tu " + course.getStatus() + " sang " + newStatus);
+            throw ApiException.conflict("Không thể chuyển khóa học từ " + course.getStatus() + " sang " + newStatus);
         }
         // Da co hoc vien thi khong duoc quay ve nhap, chi duoc go (ARCHIVED)
         if (newStatus == CourseStatus.DRAFT && course.getStatus() == CourseStatus.PUBLISHED
                 && enrollmentRepository.existsByCourseId(id)) {
-            throw ApiException.conflict("Khoa hoc da co hoc vien, chi co the go (ARCHIVED)");
+            throw ApiException.conflict("Khóa học đã có học viên, chỉ có thể gỡ (ARCHIVED)");
         }
         if (newStatus == CourseStatus.PENDING_REVIEW) {
             // Khoa rong thi admin khong co gi de duyet
             if (!lessonRepository.existsByCourseId(id)) {
-                throw ApiException.conflict("Khoa hoc can it nhat 1 bai giang truoc khi gui duyet");
+                throw ApiException.conflict("Khóa học cần ít nhất 1 bài giảng trước khi gửi duyệt");
             }
             course.setSubmittedAt(Instant.now());
             course.setRejectionReason(null); // gui lai sau khi sua -> xoa ly do cu
@@ -371,7 +371,7 @@ public class CourseService {
     public CourseResponse takeDownCourse(Long id, String reason) {
         Course course = findCourse(id);
         if (course.getStatus() != CourseStatus.PUBLISHED) {
-            throw ApiException.conflict("Chi go duoc khoa hoc dang xuat ban");
+            throw ApiException.conflict("Chỉ gỡ được khóa học đang xuất bản");
         }
         course.setStatus(CourseStatus.ARCHIVED);
         course.setRejectionReason(reason.trim());
@@ -392,7 +392,7 @@ public class CourseService {
     private Course findPendingCourse(Long id) {
         Course course = findCourse(id);
         if (course.getStatus() != CourseStatus.PENDING_REVIEW) {
-            throw ApiException.conflict("Khoa hoc khong o trang thai cho duyet");
+            throw ApiException.conflict("Khóa học không ở trạng thái chờ duyệt");
         }
         return course;
     }
@@ -424,7 +424,7 @@ public class CourseService {
     public Resource loadThumbnail(Long id) {
         Course course = findCourse(id);
         if (course.getThumbnailFileName() == null) {
-            throw ApiException.notFound("Khoa hoc chua co anh bia");
+            throw ApiException.notFound("Khóa học chưa có ảnh bìa");
         }
         return imageStorageService.load(course.getThumbnailFileName());
     }
@@ -461,7 +461,7 @@ public class CourseService {
 
     private void checkOwner(Course course, Long userId) {
         if (!course.getInstructor().getId().equals(userId)) {
-            throw ApiException.forbidden("Ban khong phai giang vien cua khoa hoc nay");
+            throw ApiException.forbidden("Bạn không phải giảng viên của khóa học này");
         }
     }
 
@@ -472,7 +472,7 @@ public class CourseService {
 
         // Hoc vien da dang ky (co the da tra tien) thi khong cho xoa
         if (enrollmentRepository.existsByCourseId(id)) {
-            throw ApiException.conflict("Khoa hoc da co hoc vien dang ky, khong the xoa");
+            throw ApiException.conflict("Khóa học đã có học viên đăng ký, không thể xóa");
         }
 
         // Xoa bai giang va file video truoc, neu khong khoa ngoai se chan xoa khoa hoc

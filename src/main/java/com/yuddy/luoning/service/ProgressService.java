@@ -38,7 +38,7 @@ public class ProgressService {
     @Transactional(readOnly = true)
     public CourseProgressResponse getCourseProgress(Long courseId, Long userId) {
         Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
-                .orElseThrow(() -> ApiException.forbidden("Ban chua dang ky khoa hoc nay"));
+                .orElseThrow(() -> ApiException.forbidden("Bạn chưa đăng ký khóa học này"));
         // 2 cau SQL: danh sach bai + tien do. Phan tinh toan lam trong Java
         List<Lesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
         List<LessonProgress> rows = progressRepository.findByEnrollmentId(enrollment.getId());
@@ -49,9 +49,9 @@ public class ProgressService {
     public LessonProgressResponse saveProgress(Long courseId, Long lessonId, Long userId, ProgressRequest request) {
         // Chi hoc vien da dang ky moi co tien do (khach xem thu bai preview thi khong luu)
         Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
-                .orElseThrow(() -> ApiException.forbidden("Ban chua dang ky khoa hoc nay"));
+                .orElseThrow(() -> ApiException.forbidden("Bạn chưa đăng ký khóa học này"));
         Lesson lesson = lessonRepository.findByIdAndCourseId(lessonId, courseId)
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay bai giang"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy bài giảng"));
 
         // Lan dau xem bai nay -> tao dong moi
         LessonProgress progress = progressRepository.findByEnrollmentIdAndLessonId(enrollment.getId(), lessonId)

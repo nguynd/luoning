@@ -86,7 +86,7 @@ public class LiveService {
         boolean isInstructor = checkMember(course, userId);
         LiveSession session = findSession(courseId, sessionId);
         if (!isLive(session)) {
-            throw ApiException.conflict("Buoi hoc chua bat dau hoac da ket thuc");
+            throw ApiException.conflict("Buổi học chưa bắt đầu hoặc đã kết thúc");
         }
 
         User user = userService.getById(userId);
@@ -117,7 +117,7 @@ public class LiveService {
     public LiveSessionResponse updateSession(Long courseId, Long sessionId, LiveSessionRequest request, Long userId) {
         courseService.findOwnedCourse(courseId, userId);
         LiveSession session = findSession(courseId, sessionId);
-        requireStatus(session, LiveSessionStatus.SCHEDULED, "Chi sua duoc buoi hoc chua bat dau");
+        requireStatus(session, LiveSessionStatus.SCHEDULED, "Chỉ sửa được buổi học chưa bắt đầu");
         checkNotInPast(request);
         session.setTitle(request.title().trim());
         session.setScheduledAt(request.scheduledAt());
@@ -129,7 +129,7 @@ public class LiveService {
     public void deleteSession(Long courseId, Long sessionId, Long userId) {
         courseService.findOwnedCourse(courseId, userId);
         LiveSession session = findSession(courseId, sessionId);
-        requireStatus(session, LiveSessionStatus.SCHEDULED, "Chi xoa duoc buoi hoc chua bat dau");
+        requireStatus(session, LiveSessionStatus.SCHEDULED, "Chỉ xóa được buổi học chưa bắt đầu");
         liveSessionRepository.delete(session);
     }
 
@@ -137,9 +137,9 @@ public class LiveService {
     public LiveSessionResponse startSession(Long courseId, Long sessionId, Long userId) {
         courseService.findOwnedCourse(courseId, userId);
         LiveSession session = findSession(courseId, sessionId);
-        requireStatus(session, LiveSessionStatus.SCHEDULED, "Buoi hoc da bat dau hoac da ket thuc");
+        requireStatus(session, LiveSessionStatus.SCHEDULED, "Buổi học đã bắt đầu hoặc đã kết thúc");
         if (liveSessionRepository.existsByCourseIdAndStatus(courseId, LiveSessionStatus.LIVE)) {
-            throw ApiException.conflict("Khoa hoc dang co mot buoi hoc khac dang dien ra");
+            throw ApiException.conflict("Khóa học đang có một buổi học khác đang diễn ra");
         }
         session.start();
         return new LiveSessionResponse(session);
@@ -149,7 +149,7 @@ public class LiveService {
     public LiveSessionResponse endSession(Long courseId, Long sessionId, Long userId) {
         courseService.findOwnedCourse(courseId, userId);
         LiveSession session = findSession(courseId, sessionId);
-        requireStatus(session, LiveSessionStatus.LIVE, "Buoi hoc khong o trang thai dang dien ra");
+        requireStatus(session, LiveSessionStatus.LIVE, "Buổi học không ở trạng thái đang diễn ra");
         session.end();
         // Token LiveKit chi kiem tra luc vao phong -> phai chu dong dong phong de dua moi nguoi ra
         liveKitRoomClient.deleteRoomAfterCommit(session.getRoomName());
@@ -164,12 +164,12 @@ public class LiveService {
         LiveSession session = findSession(courseId, sessionId);
         // isLive: con dang LIVE va CHUA qua gio (tac vu ngam co the chua kip dong)
         if (!isLive(session)) {
-            throw ApiException.conflict("Buoi hoc khong o trang thai dang dien ra");
+            throw ApiException.conflict("Buổi học không ở trạng thái đang diễn ra");
         }
         int newDuration = session.getDurationMinutes() + minutes;
         if (newDuration > LiveSession.MAX_DURATION_MINUTES) {
-            throw ApiException.badRequest("Tong thoi luong buoi hoc toi da " + LiveSession.MAX_DURATION_MINUTES
-                    + " phut (hien tai " + session.getDurationMinutes() + " phut)");
+            throw ApiException.badRequest("Tổng thời lượng buổi học tối đa " + LiveSession.MAX_DURATION_MINUTES
+                    + " phút (hiện tại " + session.getDurationMinutes() + " phut)");
         }
         session.setDurationMinutes(newDuration);
 
@@ -222,12 +222,12 @@ public class LiveService {
         if (enrollmentRepository.existsByUserIdAndCourseId(userId, course.getId())) {
             return false;
         }
-        throw ApiException.forbidden("Ban chua dang ky khoa hoc nay");
+        throw ApiException.forbidden("Bạn chưa đăng ký khóa học này");
     }
 
     private LiveSession findSession(Long courseId, Long sessionId) {
         return liveSessionRepository.findByIdAndCourseId(sessionId, courseId)
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay buoi hoc"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy buổi học"));
     }
 
     private void requireStatus(LiveSession session, LiveSessionStatus expected, String message) {
@@ -239,7 +239,7 @@ public class LiveService {
     // Cho phep lech 5 phut (dong ho may giang vien, thoi gian dien form)
     private void checkNotInPast(LiveSessionRequest request) {
         if (request.scheduledAt().isBefore(Instant.now().minus(5, ChronoUnit.MINUTES))) {
-            throw ApiException.badRequest("Thoi gian bat dau khong duoc o qua khu");
+            throw ApiException.badRequest("Thời gian bắt đầu không được ở quá khứ");
         }
     }
 }

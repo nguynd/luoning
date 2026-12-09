@@ -1,0 +1,108 @@
+"""Ngân hàng câu hỏi demo cho các khóa có đề thi.
+
+Mỗi câu: (nội dung, [đáp án A, B, ...], đáp án đúng, mức độ 1-3, loại đề)
+Loại đề: 0 = giữa kỳ, 1 = cuối kỳ, 2 = cả hai (giống cột L trong file Excel mẫu).
+Đề giữa kỳ lấy 4/3/2 câu theo mức 1/2/3, cuối kỳ 5/4/3 (xem EXAM_CONFIGS).
+"""
+
+EXAM_CONFIGS = {
+    "MIDTERM": {"level1Count": 4, "level2Count": 3, "level3Count": 2, "durationMinutes": 15,
+                "open": True, "minProgressPercent": 40},
+    "FINAL": {"level1Count": 5, "level2Count": 4, "level3Count": 3, "durationMinutes": 20,
+              "open": True, "minProgressPercent": 80},
+}
+
+QUESTION_BANKS = {
+    "java": [
+        # ----- Mức 1
+        ("Lệnh nào dùng để biên dịch file Hello.java?",
+         ["javac Hello.java", "java Hello.java", "jar Hello.java", "run Hello.java"], "A", 1, 0),
+        ("Kiểu dữ liệu nào dùng để lưu giá trị đúng/sai trong Java?",
+         ["int", "boolean", "char", "String"], "B", 1, 0),
+        ("Kích thước của kiểu int trong Java là bao nhiêu bit?",
+         ["8", "16", "32", "64"], "C", 1, 0),
+        ("Từ khóa nào dùng để tạo một đối tượng mới?",
+         ["class", "this", "new", "static"], "C", 1, 2),
+        ("Vòng lặp nào luôn chạy thân vòng lặp ít nhất một lần?",
+         ["for", "while", "do-while", "for-each"], "C", 1, 2),
+        ("Lớp nào sau đây thuộc Collections Framework?",
+         ["ArrayList", "Scanner", "Math", "Thread"], "A", 1, 1),
+        ("Khối lệnh nào luôn được thực thi dù có xảy ra ngoại lệ hay không?",
+         ["try", "catch", "finally", "throw"], "C", 1, 1),
+        ("Giao diện Map lưu dữ liệu theo dạng nào?",
+         ["Danh sách có thứ tự", "Cặp khóa - giá trị", "Tập hợp không trùng", "Hàng đợi"], "B", 1, 1),
+        # ----- Mức 2
+        ("Kết quả của biểu thức 7 / 2 trong Java (hai số kiểu int) là?",
+         ["3.5", "3", "4", "Lỗi biên dịch"], "B", 2, 0),
+        ("Những phát biểu nào đúng về String trong Java?",
+         ["String là kiểu nguyên thủy", "String là bất biến (immutable)",
+          "So sánh nội dung hai String nên dùng equals()", "Toán tử == so sánh nội dung chuỗi"], "BC", 2, 0),
+        ("Tính chất nào của OOP cho phép lớp con dùng lại thuộc tính và phương thức của lớp cha?",
+         ["Đóng gói", "Kế thừa", "Đa hình", "Trừu tượng"], "B", 2, 2),
+        ("Từ khóa nào ngăn một lớp bị kế thừa?",
+         ["static", "final", "private", "abstract"], "B", 2, 2),
+        ("Muốn lưu danh sách không trùng lặp và tra cứu nhanh, nên dùng cấu trúc nào?",
+         ["ArrayList", "LinkedList", "HashSet", "Stack"], "C", 2, 1),
+        ("Những ngoại lệ nào là unchecked exception?",
+         ["NullPointerException", "IOException", "ArithmeticException", "SQLException"], "AC", 2, 1),
+        # ----- Mức 3
+        ("Khi ghi đè equals() mà không ghi đè hashCode(), điều gì có thể xảy ra?",
+         ["Lỗi biên dịch", "HashMap/HashSet có thể không tìm thấy đối tượng bằng nhau",
+          "Chương trình chạy chậm hơn", "Không ảnh hưởng gì"], "B", 3, 0),
+        ("Đoạn mã: List<Integer> a = List.of(1, 2); a.add(3); sẽ cho kết quả gì?",
+         ["a = [1, 2, 3]", "Lỗi biên dịch", "Ném UnsupportedOperationException", "a = [1, 2]"], "C", 3, 2),
+        ("Những phát biểu nào đúng về interface trong Java 8 trở lên?",
+         ["Có thể chứa phương thức default", "Có thể chứa phương thức static",
+          "Có thể có hàm khởi tạo", "Một lớp có thể implements nhiều interface"], "ABD", 3, 2),
+        ("try-with-resources yêu cầu tài nguyên phải cài đặt giao diện nào?",
+         ["Serializable", "AutoCloseable", "Comparable", "Runnable"], "B", 3, 1),
+    ],
+    "sql": [
+        # ----- Mức 1
+        ("Câu lệnh nào dùng để lấy dữ liệu từ bảng?",
+         ["INSERT", "SELECT", "UPDATE", "DELETE"], "B", 1, 0),
+        ("Mệnh đề nào dùng để lọc dòng theo điều kiện?",
+         ["ORDER BY", "GROUP BY", "WHERE", "LIMIT"], "C", 1, 0),
+        ("Khóa chính (primary key) có đặc điểm nào?",
+         ["Cho phép trùng lặp", "Không được NULL và không trùng lặp", "Chỉ là kiểu số", "Mỗi bảng có nhiều khóa chính"],
+         "B", 1, 0),
+        ("Sắp xếp kết quả giảm dần dùng từ khóa nào?",
+         ["ASC", "DESC", "DOWN", "REVERSE"], "B", 1, 2),
+        ("Hàm nào dùng để đếm số dòng?",
+         ["SUM()", "COUNT()", "AVG()", "MAX()"], "B", 1, 2),
+        ("Kiểm tra cột có giá trị rỗng (NULL) dùng cách nào?",
+         ["= NULL", "IS NULL", "== NULL", "EQUALS NULL"], "B", 1, 1),
+        ("Toán tử LIKE 'An%' tìm những giá trị nào?",
+         ["Kết thúc bằng An", "Bắt đầu bằng An", "Chứa An ở giữa", "Đúng bằng An"], "B", 1, 1),
+        ("Câu lệnh nào dùng để thêm dòng mới vào bảng?",
+         ["ADD", "INSERT INTO", "CREATE", "APPEND"], "B", 1, 1),
+        # ----- Mức 2
+        ("LEFT JOIN trả về những dòng nào?",
+         ["Chỉ các dòng khớp ở cả hai bảng", "Mọi dòng của bảng bên trái, kèm dòng khớp của bảng bên phải",
+          "Mọi dòng của bảng bên phải", "Tích Descartes của hai bảng"], "B", 2, 0),
+        ("Điều kiện trên kết quả gom nhóm (ví dụ COUNT(*) > 5) đặt ở mệnh đề nào?",
+         ["WHERE", "HAVING", "ORDER BY", "ON"], "B", 2, 0),
+        ("Quan hệ nhiều - nhiều giữa sinh viên và môn học thường được thiết kế thế nào?",
+         ["Thêm cột mảng vào bảng sinh viên", "Tạo bảng trung gian chứa hai khóa ngoại",
+          "Gộp hai bảng làm một", "Dùng khóa chính kép trong bảng môn học"], "B", 2, 2),
+        ("Những hàm nào là hàm tổng hợp (aggregate)?",
+         ["AVG()", "UPPER()", "MIN()", "LENGTH()"], "AC", 2, 2),
+        ("Mệnh đề WITH trong SQL dùng để làm gì?",
+         ["Tạo bảng tạm vĩnh viễn", "Đặt tên cho một truy vấn con để dùng lại (CTE)",
+          "Phân quyền người dùng", "Khóa bảng khi cập nhật"], "B", 2, 1),
+        ("Ràng buộc nào đảm bảo giá trị cột tham chiếu tới dòng có thật ở bảng khác?",
+         ["UNIQUE", "CHECK", "FOREIGN KEY", "DEFAULT"], "C", 2, 1),
+        # ----- Mức 3
+        ("Index B-tree KHÔNG giúp tăng tốc điều kiện nào sau đây?",
+         ["WHERE email = 'a@b.com'", "WHERE price BETWEEN 1 AND 9",
+          "WHERE name LIKE '%an%'", "ORDER BY created_at"], "C", 3, 0),
+        ("Bảng có cột phụ thuộc vào một phần của khóa chính kép vi phạm dạng chuẩn nào?",
+         ["1NF", "2NF", "3NF", "BCNF nhưng không vi phạm 3NF"], "B", 3, 2),
+        ("Những phát biểu nào đúng về COUNT(*) và COUNT(cot)?",
+         ["COUNT(*) đếm mọi dòng", "COUNT(cot) bỏ qua giá trị NULL của cột",
+          "Hai cách luôn cho cùng kết quả", "COUNT(cot) chỉ dùng được với cột số"], "AB", 3, 2),
+        ("Để tránh SQL Injection khi nhận dữ liệu từ người dùng, cách đúng là?",
+         ["Dùng câu lệnh tham số hóa (prepared statement)", "Nối chuỗi rồi xóa dấu nháy",
+          "Chuyển dữ liệu thành chữ hoa", "Giới hạn độ dài chuỗi"], "A", 3, 1),
+    ],
+}

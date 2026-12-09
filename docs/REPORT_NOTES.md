@@ -44,6 +44,11 @@ File này chỉ ghi **những thứ phải đưa vào báo cáo**: ghi nguồn, 
 | VNPay Sandbox | API "Thanh toán PAY" v2.1.0 | Môi trường thử nghiệm của cổng thanh toán VNPay |
 | ngrok | 3.3.1 | Tạo địa chỉ công khai để VNPay gọi IPN về máy phát triển |
 | Gmail SMTP (`smtp.gmail.com:587`, STARTTLS) | | Gửi email mã đặt lại mật khẩu, đăng nhập bằng App Password (cần bật xác minh 2 bước). Giới hạn của Gmail cá nhân khoảng 500 email/ngày, đủ cho demo |
+| Docker, Docker Compose | | Đóng gói toàn hệ thống: PostgreSQL 18, backend, Nginx (phục vụ frontend + reverse proxy `/api`), LiveKit, ngrok |
+| FFmpeg (bản build của Gyan, cài qua winget) | 9.1 | LGPL/GPL. Chỉ dùng để sinh video bài giảng dạng slide chữ cho dữ liệu demo (`demo/make_videos.py`), không nằm trong ứng dụng |
+| Font Segoe UI (có sẵn trong Windows) | | Dùng trong video demo tự sinh |
+
+Dữ liệu demo (tài khoản, khóa học, kịch bản trình diễn): xem `docs/DEMO.md`. Nội dung khóa học, tên người dùng, đánh giá trong dữ liệu demo đều là dữ liệu giả lập do nhóm tự soạn.
 
 ### 2.4. Nhận diện thương hiệu (tự làm)
 - **Tên "Luoning":** chơi chữ từ "Learning", đọc giống "lươn-ninh", nên lấy **con lươn làm linh vật**.
@@ -69,6 +74,7 @@ File này chỉ ghi **những thứ phải đưa vào báo cáo**: ghi nguồn, 
 
 ### 4.2. Kiểm thử thủ công trên trình duyệt
 - **Bộ test case đầy đủ** (từ 09/12/2026): `docs/TEST_CASES.md`, 107 test case chia 11 nhóm (63 test ưu tiên P1), có cột kết quả và bảng tổng hợp lỗi. Dùng làm phụ lục và số liệu cho chương kiểm thử.
+- **Kiểm thử API tự động** (09/12/2026, bản Docker + dữ liệu demo): `python demo/check_api.py`, **28/28 đạt**. Phủ phần quy tắc backend của 23 test case: đăng ký trùng email, thông báo lỗi đăng nhập không lộ email tồn tại, đổi mật khẩu thu hồi token cũ, khóa nháp/bị gỡ ẩn với khách, bài không học thử trả 401/403 và không lộ link video, khóa có phí không đăng ký thẳng (402), không mua lại khóa đã mua (409), khóa đề theo tiến độ, chưa đăng ký không đánh giá được, gửi duyệt khóa rỗng (409), gỡ khóa bắt buộc lý do, giảng viên không tự xuất bản lại khóa bị gỡ, khóa tài khoản chặn token đang dùng, phân quyền học viên/giảng viên/admin (401/403). Ghi chú cho báo cáo: một ca ban đầu báo lỗi do **chính ca test** đếm cứng số khóa trong khi script tự tạo thêm khóa thử; sửa điều kiện kiểm tra, không phải lỗi của hệ thống.
 - Ngày 29/11/2026: 5 nhóm kịch bản (học và mở khóa bài thi, làm bài thi, xem lại bài, lớp trực tuyến, chức năng giảng viên), **đạt hết**. Chi tiết trong `NOTES.md` mục 1.10.
 
 ### 4.3. Thanh toán VNPay thật (sandbox), ngày 02/12/2026

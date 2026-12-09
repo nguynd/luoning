@@ -37,6 +37,7 @@ build/
 
 ### Uploaded files ###
 uploads/
+uploads-docker/
 frontend/public/*.mp4
 
 # Video mau de upload vao bai giang (file lon, khong dua len git)

@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 // Body: { "reason": "Video bai 2 khong co tieng" }. Bat buoc co ly do: giang vien can biet phai sua gi
 public class RejectCourseRequest {
 
-    @NotBlank(message = "Phai nhap ly do tu choi")
+    @NotBlank(message = "Phải nhập lý do từ chối")
     @Size(max = 500)
     private String reason;
 

@@ -30,17 +30,17 @@ public class LockedUserCheckingConverter implements Converter<Jwt, AbstractAuthe
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
         UserRepository.SessionView session = userRepository.findSessionView(CurrentUser.id(jwt))
-                .orElseThrow(() -> new BadCredentialsException("Tai khoan khong ton tai"));
+                .orElseThrow(() -> new BadCredentialsException("Tài khoản không tồn tại"));
         if (Boolean.TRUE.equals(session.getLocked())) {
             // LockedException la AuthenticationException nen Spring tra ve 401
-            throw new LockedException("Tai khoan da bi khoa");
+            throw new LockedException("Tài khoản đã bị khóa");
         }
         // iat trong JWT chi chinh xac toi GIAY, con passwordChangedAt co ca phan nghin giay:
         // phai cat moc doi ve giay, neu khong token MOI cap ngay sau khi doi (cung giay) cung bi tu choi
         Instant changedAt = session.getPasswordChangedAt();
         Instant issuedAt = jwt.getIssuedAt();
         if (changedAt != null && issuedAt != null && issuedAt.isBefore(changedAt.truncatedTo(ChronoUnit.SECONDS))) {
-            throw new CredentialsExpiredException("Mat khau da duoc doi, vui long dang nhap lai");
+            throw new CredentialsExpiredException("Mật khẩu đã được đổi, vui lòng đăng nhập lại");
         }
         // Ghi "lan cuoi hoat dong" toi da 5 phut 1 lan: trang hoc goi API lien tuc (tien do, chuong) ->
         // neu ghi moi request thi moi request them 1 cau UPDATE. Sai so 5 phut khong anh huong thong ke 24h

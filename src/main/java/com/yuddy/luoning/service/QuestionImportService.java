@@ -74,10 +74,10 @@ public class QuestionImportService {
 
         // Co loi thi khong luu dong nao, de ngan hang khong bao gio "import duoc mot nua"
         if (!errors.isEmpty()) {
-            throw ApiException.badRequest("File co " + errors.size() + " dong loi, chua luu cau hoi nao", errors);
+            throw ApiException.badRequest("File co " + errors.size() + " dòng lỗi, chưa lưu câu hỏi nào", errors);
         }
         if (parsed.isEmpty()) {
-            throw ApiException.badRequest("File khong co cau hoi nao");
+            throw ApiException.badRequest("File không có câu hỏi nào");
         }
 
         return save(course, parsed);
@@ -86,10 +86,10 @@ public class QuestionImportService {
     private void checkFile(MultipartFile file) {
         String name = file.getOriginalFilename();
         if (file.isEmpty() || name == null || !name.toLowerCase().endsWith(".xlsx")) {
-            throw ApiException.badRequest("Chi chap nhan file .xlsx");
+            throw ApiException.badRequest("Chỉ chấp nhận file .xlsx");
         }
         if (file.getSize() > MAX_FILE_SIZE) {
-            throw ApiException.badRequest("File toi da 5MB");
+            throw ApiException.badRequest("File tối đa 5MB");
         }
     }
 
@@ -109,7 +109,7 @@ public class QuestionImportService {
                 try {
                     ParsedQuestion question = parseRow(row, formatter);
                     if (!codesInFile.add(question.code())) {
-                        throw new RowError("ma " + question.code() + " bi trung voi mot dong khac trong file");
+                        throw new RowError("ma " + question.code() + " bị trùng với một dòng khác trong file");
                     }
                     parsed.add(question);
                 } catch (RowError e) {
@@ -118,7 +118,7 @@ public class QuestionImportService {
             }
         } catch (IOException e) {
             // Loi doc/dong luong du lieu cua file upload
-            throw ApiException.badRequest("Khong doc duoc file Excel");
+            throw ApiException.badRequest("Không đọc được file Excel");
         }
         // Loi khac (vi du NullPointerException do bug trong parseRow) KHONG bat o day:
         // de no thanh loi 500 va in stack trace, lap trinh vien moi biet ma sua
@@ -129,7 +129,7 @@ public class QuestionImportService {
         try {
             return new XSSFWorkbook(in);
         } catch (IOException | RuntimeException e) {
-            throw ApiException.badRequest("Khong doc duoc file Excel");
+            throw ApiException.badRequest("Không đọc được file Excel");
         }
     }
 
@@ -137,29 +137,29 @@ public class QuestionImportService {
         String code = cell(row, COL_CODE, formatter);
         String content = cell(row, COL_CONTENT, formatter);
         if (code.isEmpty()) {
-            throw new RowError("thieu ma cau hoi");
+            throw new RowError("thiếu mã câu hỏi");
         }
         if (code.length() > 50) {
-            throw new RowError("ma cau hoi toi da 50 ky tu");
+            throw new RowError("mã câu hỏi tối đa 50 ký tự");
         }
         if (content.isEmpty()) {
-            throw new RowError("thieu noi dung cau hoi");
+            throw new RowError("thiếu nội dung câu hỏi");
         }
         if (content.length() > 2000) {
-            throw new RowError("noi dung cau hoi toi da 2000 ky tu");
+            throw new RowError("nội dung câu hỏi tối đa 2000 ký tự");
         }
 
         List<String> options = readOptions(row, formatter);
 
         String multiple = cell(row, COL_MULTIPLE, formatter);
         if (!multiple.equals("0") && !multiple.equals("1")) {
-            throw new RowError("cot nhieu dap an phai la 0 hoac 1");
+            throw new RowError("cột nhiều đáp án phải là 0 hoặc 1");
         }
         boolean multipleChoice = multiple.equals("1");
 
         String answers = normalizeAnswers(cell(row, COL_ANSWER, formatter), options.size());
         if (!multipleChoice && answers.length() != 1) {
-            throw new RowError("cau mot dap an nhung co " + answers.length() + " dap an dung (" + answers + ")");
+            throw new RowError("câu một đáp án nhưng có " + answers.length() + " đáp án đúng (" + answers + ")");
         }
 
         int difficulty = parseDifficulty(cell(row, COL_DIFFICULTY, formatter));
@@ -180,15 +180,15 @@ public class QuestionImportService {
                 continue;
             }
             if (emptySeen) {
-                throw new RowError("dap an " + letter + " co noi dung nhung dap an truoc no bi trong");
+                throw new RowError("đáp án " + letter + " có nội dung nhưng đáp án trước nó bị trống");
             }
             if (option.length() > 1000) {
-                throw new RowError("dap an " + letter + " toi da 1000 ky tu");
+                throw new RowError("đáp án " + letter + " tối đa 1000 ký tự");
             }
             options.add(option);
         }
         if (options.size() < 2) {
-            throw new RowError("can it nhat dap an A va B");
+            throw new RowError("cần ít nhất đáp án A và B");
         }
         return options;
     }
@@ -197,20 +197,20 @@ public class QuestionImportService {
     private String normalizeAnswers(String raw, int optionCount) {
         String value = raw.toUpperCase().replace(" ", "");
         if (value.isEmpty()) {
-            throw new RowError("thieu dap an dung");
+            throw new RowError("thiếu đáp án đúng");
         }
         TreeSet<Character> letters = new TreeSet<>(); // TreeSet tu sap xep A..F
         for (char c : value.toCharArray()) {
             int index = LETTERS.indexOf(c);
             if (index < 0) {
-                throw new RowError("dap an dung '" + raw + "' chi duoc gom cac chu A-F viet lien, vi du AC");
+                throw new RowError("đáp án đúng '" + raw + "' chỉ được gồm các chữ A-F viết liền, ví dụ AC");
             }
             if (index >= optionCount) {
-                throw new RowError("dap an dung " + c + " khong co noi dung (cau nay chi co "
-                        + optionCount + " dap an A-" + LETTERS.charAt(optionCount - 1) + ")");
+                throw new RowError("đáp án đúng " + c + " không có nội dung (câu này chỉ có "
+                        + optionCount + " đáp án A-" + LETTERS.charAt(optionCount - 1) + ")");
             }
             if (!letters.add(c)) {
-                throw new RowError("dap an dung " + c + " bi lap");
+                throw new RowError("đáp án đúng " + c + " bi lap");
             }
         }
         StringBuilder sb = new StringBuilder();
@@ -227,7 +227,7 @@ public class QuestionImportService {
         } catch (NumberFormatException ignored) {
             // roi xuong throw ben duoi
         }
-        throw new RowError("muc do phai la so nguyen tu " + MIN_DIFFICULTY + " den " + MAX_DIFFICULTY);
+        throw new RowError("mức độ phải là số nguyên từ " + MIN_DIFFICULTY + " den " + MAX_DIFFICULTY);
     }
 
     // switch dang moi (Java 14+): moi nhanh tra ve mot gia tri, default bat moi gia tri con lai
@@ -236,7 +236,7 @@ public class QuestionImportService {
             case "0" -> ExamType.MIDTERM;
             case "1" -> ExamType.FINAL;
             case "2" -> ExamType.BOTH;
-            default -> throw new RowError("loai de phai la 0 (giua ky), 1 (cuoi ky) hoac 2 (ca hai)");
+            default -> throw new RowError("loại đề phải là 0 (giữa kỳ), 1 (cuối kỳ) hoặc 2 (cả hai)");
         };
     }
 

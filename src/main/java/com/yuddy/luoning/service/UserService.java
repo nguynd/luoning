@@ -45,7 +45,7 @@ public class UserService {
     public User createUser(RegisterRequest request, Role role) {
         String email = request.getEmail().trim().toLowerCase();
         if (userRepository.existsByEmail(email)) {
-            throw ApiException.conflict("Email da duoc su dung");
+            throw ApiException.conflict("Email đã được sử dụng");
         }
 
         User user = new User(
@@ -86,7 +86,7 @@ public class UserService {
     public UserResponse setLocked(Long id, boolean locked) {
         User user = getById(id);
         if (user.getRole() == Role.ADMIN) {
-            throw ApiException.badRequest("Khong the khoa tai khoan admin");
+            throw ApiException.badRequest("Không thể khóa tài khoản admin");
         }
         user.setLocked(locked); // dirty checking tu UPDATE khi commit
         return new UserResponse(user);
@@ -94,7 +94,7 @@ public class UserService {
 
     public User getById(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay nguoi dung"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy người dùng"));
     }
 
     public UserResponse getMe(Long id) {
@@ -109,7 +109,7 @@ public class UserService {
         // @Past chi chan tuong lai; chan them nam vo ly (go nham 0203 thay vi 2003) va tre duoi 5 tuoi
         if (dateOfBirth != null && (dateOfBirth.isBefore(MIN_BIRTH_DATE)
                 || dateOfBirth.isAfter(LocalDate.now(VIETNAM).minusYears(MIN_AGE)))) {
-            throw ApiException.badRequest("Ngay sinh khong hop le");
+            throw ApiException.badRequest("Ngày sinh không hợp lệ");
         }
         user.setFullName(request.fullName().trim());
         user.setDateOfBirth(dateOfBirth);
@@ -148,7 +148,7 @@ public class UserService {
     public Resource loadAvatar(Long id) {
         User user = getById(id);
         if (user.getAvatarFileName() == null) {
-            throw ApiException.notFound("Nguoi dung chua co anh dai dien");
+            throw ApiException.notFound("Người dùng chưa có ảnh đại diện");
         }
         return imageStorageService.load(user.getAvatarFileName());
     }

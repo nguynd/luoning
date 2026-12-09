@@ -40,7 +40,7 @@ import com.yuddy.luoning.repository.UserRepository;
 public class PasswordResetService {
 
     private static final Logger log = LoggerFactory.getLogger(PasswordResetService.class);
-    private static final String INVALID_CODE = "Ma xac nhan khong dung hoac da het han";
+    private static final String INVALID_CODE = "Mã xác nhận không đúng hoặc đã hết hạn";
 
     private final UserRepository userRepository;
     private final PasswordResetCodeRepository codeRepository;
@@ -122,7 +122,7 @@ public class PasswordResetService {
         if (!MessageDigest.isEqual(expected, actual)) {
             resetCode.recordFailedAttempt(maxAttempts);
             throw ApiException.badRequest(resetCode.isUsed()
-                    ? "Nhap sai qua nhieu lan, vui long xin ma moi"
+                    ? "Nhập sai quá nhiều lần, vui lòng xin mã mới"
                     : INVALID_CODE);
         }
 
@@ -141,7 +141,7 @@ public class PasswordResetService {
             byte[] digest = mac.doFinal((userId + ":" + code).getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException | InvalidKeyException e) {
-            throw new IllegalStateException("Khong tao duoc HMAC", e);
+            throw new IllegalStateException("Không tạo được HMAC", e);
         }
     }
 

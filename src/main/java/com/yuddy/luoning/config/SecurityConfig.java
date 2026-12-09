@@ -125,7 +125,7 @@ public class SecurityConfig {
         // Token video cung chu ky nhung khong duoc dung thay token dang nhap
         OAuth2TokenValidator<Jwt> notVideoToken = jwt -> jwt.getClaim(VideoTokenService.PURPOSE_CLAIM) == null
                 ? OAuth2TokenValidatorResult.success()
-                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Token nay khong dung de goi API", null));
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Token này không dùng để gọi API", null));
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefault(), notVideoToken));
         return decoder;
     }

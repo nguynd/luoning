@@ -78,7 +78,7 @@ public class CourseReviewService {
         Course course = courseService.findCourse(courseId);
         // Chi nguoi da hoc moi duoc danh gia: chan danh gia ao / giang vien tu cham khoa minh
         if (!enrollmentRepository.existsByUserIdAndCourseId(userId, courseId)) {
-            throw ApiException.forbidden("Ban can dang ky khoa hoc truoc khi danh gia");
+            throw ApiException.forbidden("Bạn cần đăng ký khóa học trước khi đánh giá");
         }
         CourseReview review = reviewRepository.findByCourseIdAndUserId(courseId, userId)
                 .orElseGet(() -> new CourseReview(course, userService.getById(userId)));
@@ -92,7 +92,7 @@ public class CourseReviewService {
     @Transactional
     public void deleteMyReview(Long courseId, Long userId) {
         CourseReview review = reviewRepository.findByCourseIdAndUserId(courseId, userId)
-                .orElseThrow(() -> ApiException.notFound("Ban chua danh gia khoa hoc nay"));
+                .orElseThrow(() -> ApiException.notFound("Bạn chưa đánh giá khóa học này"));
         reviewRepository.delete(review);
     }
 }

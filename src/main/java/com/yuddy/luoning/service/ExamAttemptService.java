@@ -68,12 +68,12 @@ public class ExamAttemptService {
     @Transactional
     public ExamAttemptResponse startExam(Long courseId, ExamType examType, Long userId) {
         if (examType == ExamType.BOTH) {
-            throw ApiException.badRequest("Loai de chi duoc la MIDTERM hoac FINAL");
+            throw ApiException.badRequest("Loại đề chỉ được là MIDTERM hoặc FINAL");
         }
 
         // Lay enrollment theo chinh nguoi goi (tu token) -> khong the thi ho nguoi khac
         Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
-                .orElseThrow(() -> ApiException.forbidden("Ban chua dang ky khoa hoc nay"));
+                .orElseThrow(() -> ApiException.forbidden("Bạn chưa đăng ký khóa học này"));
 
         // Kiem tra luot cu TRUOC khi kiem tra de mo: giang vien dong de giua chung
         // thi hoc vien dang lam van vao lai duoc
@@ -91,14 +91,14 @@ public class ExamAttemptService {
 
         ExamConfig config = examConfigRepository.findByCourseIdAndExamType(courseId, examType)
                 .filter(ExamConfig::isOpen)
-                .orElseThrow(() -> ApiException.conflict("De thi chua mo"));
+                .orElseThrow(() -> ApiException.conflict("Đề thi chưa mở"));
 
         // Dieu kien tien do: chi chan luot MOI. Luot dang lam do da tra ve o tren (tien do chi tang,
         // va giang vien tang yeu cau giua chung cung khong duoc lam mat bai dang lam)
         int progress = progressPercent(enrollment);
         if (progress < config.getMinProgressPercent()) {
-            throw ApiException.conflict("Ban can hoc toi thieu " + config.getMinProgressPercent()
-                    + "% khoa hoc de lam de nay (hien tai " + progress + "%)");
+            throw ApiException.conflict("Bạn cần học tối thiểu " + config.getMinProgressPercent()
+                    + "% khóa học để làm đề này (hiện tại " + progress + "%)");
         }
 
         List<Question> picked = pickQuestions(courseId, examType, config);
@@ -124,14 +124,14 @@ public class ExamAttemptService {
             List<String> selected, Long userId) {
         ExamAttempt attempt = findMyAttempt(courseId, examType, userId);
         if (attempt.isSubmitted()) {
-            throw ApiException.conflict("Bai thi da nop, khong the sua dap an");
+            throw ApiException.conflict("Bài thi đã nộp, không thể sửa đáp án");
         }
         if (Instant.now().isAfter(attempt.getDeadline().plusSeconds(GRACE_SECONDS))) {
-            throw ApiException.conflict("Da het gio lam bai");
+            throw ApiException.conflict("Đã hết giờ làm bài");
         }
 
         AttemptQuestion question = attemptQuestionRepository.findByIdAndAttemptId(questionId, attempt.getId())
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay cau hoi trong bai thi"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy câu hỏi trong bài thi"));
         question.setSelectedAnswers(normalize(selected, question)); // dirty checking tu UPDATE
         return new ExamQuestionResponse(question);
     }
@@ -141,7 +141,7 @@ public class ExamAttemptService {
     public ExamResultResponse submit(Long courseId, ExamType examType, Long userId) {
         ExamAttempt attempt = findMyAttempt(courseId, examType, userId);
         if (attempt.isSubmitted()) {
-            throw ApiException.conflict("Ban da nop bai de nay");
+            throw ApiException.conflict("Bạn đã nộp bài đề này");
         }
         grade(attempt);
         return new ExamResultResponse(attempt);
@@ -154,7 +154,7 @@ public class ExamAttemptService {
         ExamAttempt attempt = findMyAttempt(courseId, examType, userId);
         if (!attempt.isSubmitted()) {
             if (!attempt.isExpired()) {
-                throw ApiException.conflict("Ban chua nop bai");
+                throw ApiException.conflict("Bạn chưa nộp bài");
             }
             // Het gio ma khong nop (dong trinh duyet...): cham luon theo cac dap an da luu
             grade(attempt);
@@ -167,7 +167,7 @@ public class ExamAttemptService {
     @Transactional
     public List<ExamOverviewResponse> getMyExams(Long courseId, Long userId) {
         Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
-                .orElseThrow(() -> ApiException.forbidden("Ban chua dang ky khoa hoc nay"));
+                .orElseThrow(() -> ApiException.forbidden("Bạn chưa đăng ký khóa học này"));
 
         // Doc danh sach bai 1 lan, dung chung cho ca 2 de (tien do + bai mo khoa)
         List<Lesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
@@ -198,9 +198,9 @@ public class ExamAttemptService {
     // Luot MOI NHAT cua (nguoi goi tu token, khoa, loai de) -> URL khong co attemptId, khong the IDOR
     private ExamAttempt findMyAttempt(Long courseId, ExamType examType, Long userId) {
         Enrollment enrollment = enrollmentRepository.findByUserIdAndCourseId(userId, courseId)
-                .orElseThrow(() -> ApiException.forbidden("Ban chua dang ky khoa hoc nay"));
+                .orElseThrow(() -> ApiException.forbidden("Bạn chưa đăng ký khóa học này"));
         return findLatest(enrollment.getId(), examType)
-                .orElseThrow(() -> ApiException.notFound("Ban chua bat dau de thi nay"));
+                .orElseThrow(() -> ApiException.notFound("Bạn chưa bắt đầu đề thi này"));
     }
 
     private Optional<ExamAttempt> findLatest(Long enrollmentId, ExamType examType) {
@@ -213,17 +213,17 @@ public class ExamAttemptService {
         TreeSet<Character> letters = new TreeSet<>();
         for (String value : selected) {
             if (value == null || value.trim().length() != 1) {
-                throw ApiException.badRequest("Moi dap an la mot chu cai, vi du A");
+                throw ApiException.badRequest("Mỗi đáp án là một chữ cái, ví dụ A");
             }
             char letter = Character.toUpperCase(value.trim().charAt(0));
             int index = LETTERS.indexOf(letter);
             if (index < 0 || index >= optionCount) {
-                throw ApiException.badRequest("Dap an " + letter + " khong ton tai trong cau nay");
+                throw ApiException.badRequest("Đáp án " + letter + " không tồn tại trong câu này");
             }
             letters.add(letter);
         }
         if (!question.isMultipleChoice() && letters.size() > 1) {
-            throw ApiException.badRequest("Cau nay chi duoc chon 1 dap an");
+            throw ApiException.badRequest("Câu này chỉ được chọn 1 đáp án");
         }
         if (letters.isEmpty()) {
             return null;
@@ -287,8 +287,8 @@ public class ExamAttemptService {
 
             // Giang vien co the da xoa cau hoi sau khi luu cau hinh -> kiem tra lai luc sinh de
             if (pool.size() < need) {
-                throw ApiException.conflict("Ngan hang khong du cau hoi muc do " + level
-                        + ", vui long lien he giang vien");
+                throw ApiException.conflict("Ngân hàng không đủ câu hỏi mức độ " + level
+                        + ", vui lòng liên hệ giảng viên");
             }
             Collections.shuffle(pool);
             picked.addAll(pool.subList(0, need));

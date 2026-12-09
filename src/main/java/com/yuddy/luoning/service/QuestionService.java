@@ -40,23 +40,23 @@ public class QuestionService {
     public QuestionResponse updateQuestion(Long courseId, Long questionId, QuestionRequest request, Long userId) {
         courseService.findOwnedCourse(courseId, userId);
         Question question = questionRepository.findByIdAndCourseId(questionId, courseId)
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay cau hoi"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy câu hỏi"));
 
         List<String> options = new ArrayList<>();
         for (int i = 0; i < request.options().size(); i++) {
             String option = request.options().get(i) == null ? "" : request.options().get(i).trim();
             if (option.isEmpty()) {
-                throw ApiException.badRequest("Dap an " + LETTERS.charAt(i) + " khong duoc de trong");
+                throw ApiException.badRequest("Đáp án " + LETTERS.charAt(i) + " không được để trống");
             }
             if (option.length() > 1000) {
-                throw ApiException.badRequest("Dap an " + LETTERS.charAt(i) + " toi da 1000 ky tu");
+                throw ApiException.badRequest("Đáp án " + LETTERS.charAt(i) + " tối đa 1000 ký tự");
             }
             options.add(option);
         }
 
         String answers = normalizeAnswers(request.correctAnswers(), options.size());
         if (!request.multipleChoice() && answers.length() != 1) {
-            throw ApiException.badRequest("Cau mot dap an chi duoc co 1 dap an dung");
+            throw ApiException.badRequest("Câu một đáp án chỉ được có 1 đáp án đúng");
         }
 
         question.setContent(request.content().trim());
@@ -74,11 +74,11 @@ public class QuestionService {
         for (char c : raw.toUpperCase().replace(" ", "").toCharArray()) {
             int index = LETTERS.indexOf(c);
             if (index < 0 || index >= optionCount) {
-                throw ApiException.badRequest("Dap an dung '" + c + "' khong ung voi dap an nao (chi co A-"
+                throw ApiException.badRequest("Đáp án đúng '" + c + "' không ứng với đáp án nào (chỉ có A-"
                         + LETTERS.charAt(optionCount - 1) + ")");
             }
             if (!letters.add(c)) {
-                throw ApiException.badRequest("Dap an dung " + c + " bi lap");
+                throw ApiException.badRequest("Đáp án đúng " + c + " bi lap");
             }
         }
         StringBuilder sb = new StringBuilder();
@@ -91,7 +91,7 @@ public class QuestionService {
     public void deleteQuestion(Long courseId, Long questionId, Long userId) {
         courseService.findOwnedCourse(courseId, userId);
         Question question = questionRepository.findByIdAndCourseId(questionId, courseId)
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay cau hoi"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy câu hỏi"));
         questionRepository.delete(question);
     }
 

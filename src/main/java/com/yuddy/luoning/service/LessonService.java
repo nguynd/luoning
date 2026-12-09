@@ -109,9 +109,9 @@ public class LessonService {
         boolean fullAccess = hasFullAccess(lesson, currentUserId);
         if (!fullAccess && !lesson.isPreview()) {
             if (currentUserId == null) {
-                throw ApiException.unauthorized("Dang nhap va dang ky khoa hoc de xem bai nay");
+                throw ApiException.unauthorized("Đăng nhập và đăng ký khóa học để xem bài này");
             }
-            throw ApiException.forbidden("Ban chua dang ky khoa hoc nay");
+            throw ApiException.forbidden("Bạn chưa đăng ký khóa học này");
         }
 
         return toDetail(lesson, currentUserId, fullAccess);
@@ -201,7 +201,7 @@ public class LessonService {
             byId.put(lesson.getId(), lesson);
         }
         if (lessonIds.size() != lessons.size() || !byId.keySet().equals(new HashSet<>(lessonIds))) {
-            throw ApiException.badRequest("Danh sach bai giang khong khop voi khoa hoc");
+            throw ApiException.badRequest("Danh sách bài giảng không khớp với khóa học");
         }
 
         List<Lesson> reordered = new ArrayList<>();
@@ -220,7 +220,7 @@ public class LessonService {
 
         Lesson lesson = findLesson(courseId, lessonId);
         if (lesson.getVideoFileName() == null) {
-            throw ApiException.notFound("Bai giang chua co video");
+            throw ApiException.notFound("Bài giảng chưa có video");
         }
         return videoStorageService.load(lesson.getVideoFileName());
     }
@@ -233,9 +233,9 @@ public class LessonService {
         Lesson lesson = findLesson(courseId, lessonId);
         if (!hasFullAccess(lesson, userId)) {
             if (userId == null) {
-                throw ApiException.unauthorized("Dang nhap va dang ky khoa hoc de xem tai lieu");
+                throw ApiException.unauthorized("Đăng nhập và đăng ký khóa học để xem tài liệu");
             }
-            throw ApiException.forbidden("Ban chua dang ky khoa hoc nay");
+            throw ApiException.forbidden("Bạn chưa đăng ký khóa học này");
         }
         return lesson;
     }
@@ -249,7 +249,7 @@ public class LessonService {
     // Bai giang phai thuoc dung khoa hoc tren URL
     private Lesson findLesson(Long courseId, Long lessonId) {
         return lessonRepository.findByIdAndCourseId(lessonId, courseId)
-                .orElseThrow(() -> ApiException.notFound("Khong tim thay bai giang"));
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy bài giảng"));
     }
 
     // Video da upload thi tra link phat kem token, chua co thi giu link ngoai cu

@@ -69,7 +69,7 @@ public class ExamConfig {
             case 1 -> level1Count;
             case 2 -> level2Count;
             case 3 -> level3Count;
-            default -> throw new IllegalArgumentException("Muc do khong hop le: " + level);
+            default -> throw new IllegalArgumentException("Mức độ không hợp lệ: " + level);
         };
     }
 

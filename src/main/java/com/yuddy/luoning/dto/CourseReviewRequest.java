@@ -7,6 +7,6 @@ import jakarta.validation.constraints.Size;
 
 // { "rating": 5, "comment": "Khoa hoc rat hay" }; comment co the bo trong (chi cham sao)
 public record CourseReviewRequest(
-        @Min(value = 1, message = "Danh gia tu 1 den 5 sao") @Max(value = 5, message = "Danh gia tu 1 den 5 sao") int rating,
-        @Size(max = CourseReview.MAX_COMMENT_LENGTH, message = "Nhan xet toi da 1000 ky tu") String comment) {
+        @Min(value = 1, message = "Đánh giá từ 1 đến 5 sao") @Max(value = 5, message = "Đánh giá từ 1 đến 5 sao") int rating,
+        @Size(max = CourseReview.MAX_COMMENT_LENGTH, message = "Nhận xét tối đa 1000 ký tự") String comment) {
 }

@@ -43,12 +43,12 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public Map<String, String> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         passwordResetService.requestCode(request);
-        return Map.of("message", "Neu email da dang ky, ma xac nhan da duoc gui. Vui long kiem tra hop thu");
+        return Map.of("message", "Nếu email đã đăng ký, mã xác nhận đã được gửi. Vui lòng kiểm tra hộp thư");
     }
 
     @PostMapping("/reset-password")
     public Map<String, String> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         passwordResetService.resetPassword(request);
-        return Map.of("message", "Dat lai mat khau thanh cong, vui long dang nhap");
+        return Map.of("message", "Đặt lại mật khẩu thành công, vui lòng đăng nhập");
     }
 }

@@ -5,10 +5,10 @@ import jakarta.validation.constraints.Min;
 
 // Validation dat thang tren thanh phan cua record, @Valid van hoat dong nhu class thuong
 public record ExamConfigRequest(
-        @Min(value = 0, message = "So cau khong duoc am") @Max(value = 200, message = "Toi da 200 cau moi muc") int level1Count,
-        @Min(value = 0, message = "So cau khong duoc am") @Max(value = 200, message = "Toi da 200 cau moi muc") int level2Count,
-        @Min(value = 0, message = "So cau khong duoc am") @Max(value = 200, message = "Toi da 200 cau moi muc") int level3Count,
-        @Min(value = 1, message = "Thoi gian toi thieu 1 phut") @Max(value = 300, message = "Thoi gian toi da 300 phut") int durationMinutes,
+        @Min(value = 0, message = "Số câu không được âm") @Max(value = 200, message = "Tối đa 200 câu mỗi mức") int level1Count,
+        @Min(value = 0, message = "Số câu không được âm") @Max(value = 200, message = "Tối đa 200 câu mỗi mức") int level2Count,
+        @Min(value = 0, message = "Số câu không được âm") @Max(value = 200, message = "Tối đa 200 câu mỗi mức") int level3Count,
+        @Min(value = 1, message = "Thời gian tối thiểu 1 phút") @Max(value = 300, message = "Thời gian tối đa 300 phút") int durationMinutes,
         boolean open,
-        @Min(value = 0, message = "Tien do toi thieu tu 0 den 100%") @Max(value = 100, message = "Tien do toi thieu tu 0 den 100%") int minProgressPercent) {
+        @Min(value = 0, message = "Tiến độ tối thiểu từ 0 đến 100%") @Max(value = 100, message = "Tiến độ tối thiểu từ 0 đến 100%") int minProgressPercent) {
 }
