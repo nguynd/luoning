@@ -8,7 +8,7 @@ Dữ liệu demo do script `demo/seed.py` tạo, chạy lại lúc nào cũng ra
 Yêu cầu: Docker Desktop đang chạy, Python 3, ffmpeg (`winget install Gyan.FFmpeg`, chỉ cần khi sinh video lần đầu).
 
 ```powershell
-docker compose down -v               # xóa CSDL Docker cũ (nếu có)
+docker compose --profile ngrok down -v   # xóa CSDL Docker cũ (nếu có); --profile ngrok để tắt cả ngrok
 Remove-Item -Recurse -Force uploads-docker -ErrorAction SilentlyContinue
 docker compose up -d --build         # thêm --profile ngrok nếu cần demo thanh toán VNPay
 python demo/seed.py                  # khoảng 1 phút (lần đầu thêm ~5 phút sinh video)
@@ -18,6 +18,19 @@ Mở **http://localhost**.
 
 > **Seed lại vào hôm trước buổi bảo vệ.** Một số dữ liệu tính theo ngày chạy seed: buổi live hẹn "2 ngày sau" và "5 ngày sau",
 > số người "hoạt động trong 24 giờ" trên trang admin. Seed quá sớm thì buổi live đã quá giờ và tự kết thúc.
+
+### Chạy trên một máy khác
+
+1. **Cài:** Docker Desktop (bật lên, chờ báo "Engine running"), Git, Python 3. Không cần Java, Node hay PostgreSQL vì Docker build hết.
+2. **Lấy code:** `git clone <repo>` (hoặc chép cả thư mục). Thư mục `demo/out` (video đã sinh) không có trong git: chép kèm thư mục này để khỏi cài ffmpeg và khỏi chờ ~5 phút sinh video.
+3. **Tạo `.env`:** file này **không có trong git** (chứa mật khẩu, key VNPay). Chép từ máy cũ qua USB, hoặc copy `.env.example` thành `.env` rồi điền. Không gửi `.env` qua chat hay email.
+4. **Chạy** các lệnh ở trên (mục 1). Lần đầu `up -d --build` tải image và build backend mất khoảng 5–10 phút, cần mạng.
+5. Mở **http://localhost**, đăng nhập thử.
+
+Lưu ý:
+- **Cổng 80 bị chiếm** (lỗi `port is already allocated`): thêm vào `.env` hai dòng `WEB_PORT=8080` và `PUBLIC_URL=http://localhost:8080`, rồi mở http://localhost:8080.
+- **ngrok (thanh toán VNPay):** tài khoản ngrok miễn phí chỉ cho **một nơi** mở tunnel cùng lúc. Tắt ngrok ở máy cũ trước. Domain và IPN URL đã đăng ký với VNPay giữ nguyên, không phải sửa gì.
+- **Camera lớp live:** trình duyệt chỉ cho bật camera trên `localhost` (hoặc HTTPS). Hãy trình diễn ngay trên máy chạy Docker. Máy khác mở bằng IP LAN (`http://192.168...`) thì xem được trang nhưng không bật được camera.
 
 ## 2. Tài khoản
 
@@ -99,4 +112,5 @@ Chuẩn bị: một cửa sổ trình duyệt thường và một **cửa sổ �
 | Không bật được camera khi live | Trình duyệt chỉ cho dùng camera trên `localhost` hoặc HTTPS. Truy cập bằng IP của máy khác sẽ bị chặn |
 | Buổi live đã kết thúc / không còn | Seed đã lâu, buổi live quá giờ. Seed lại, hoặc tạo buổi mới trong tab Live |
 | `seed.py` báo "CSDL đã có dữ liệu demo" | Chạy lại các lệnh ở mục 1 (có `down -v`) |
+| `down` báo "Network luoning_default Resource is still in use" | Container ngrok (bật bằng `--profile ngrok`) vẫn chạy. Dùng `docker compose --profile ngrok down -v` |
 | Lỗi 502 ngay sau khi khởi động | Backend đang khởi động (khoảng 20 giây). `seed.py` đã tự chờ; trên trình duyệt thì tải lại trang |

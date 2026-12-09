@@ -65,10 +65,10 @@ Chia theo **phiên đăng nhập** để ít phải đổi tài khoản. Cửa s
 | ID | Chức năng | Các bước | Kết quả mong đợi | Ưu tiên | Kết quả |
 |---|---|---|---|---|---|
 | AUTH-01 | Đăng ký | Khách vào Đăng ký, nhập họ tên, email mới `hv-tc01@example.com`, mật khẩu `123456` | Tạo tài khoản, đăng nhập luôn với vai trò Học viên, về trang chủ | P1 | ✅ API + giao diện 09/12 |
-| AUTH-02 | Đăng ký trùng email | Đăng ký lại với `an.nguyen@luoning.demo` | Báo lỗi email đã tồn tại, không tạo tài khoản | P1 | ✅ API 09/12 · 🔧 đã sửa, xem lại giao diện | Lỗi cũ: câu báo lỗi thiếu dấu (xem bảng Lỗi phát hiện ở cuối)
+| AUTH-02 | Đăng ký trùng email | Đăng ký lại với `an.nguyen@luoning.demo` | Báo lỗi email đã tồn tại, không tạo tài khoản | P1 | ✅ API 09/12 · ✅ giao diện 10/12 (sau khi sửa) | Lần 1 ❌: câu báo lỗi thiếu dấu → đã sửa, xem lại đạt (bảng Lỗi phát hiện ở cuối)
 | AUTH-03 | Mật khẩu ngắn | Đăng ký với mật khẩu `123` | Báo lỗi mật khẩu từ 6 ký tự | P2 | |
 | AUTH-04 | Đăng nhập theo vai trò | Đăng nhập lần lượt học viên, giảng viên, admin | Học viên về `/`, giảng viên về `/instructor`, admin về `/admin` | P1 | ✅ 09/12 |
-| AUTH-05 | Sai mật khẩu | Đăng nhập `an.nguyen` với mật khẩu sai | Báo sai email hoặc mật khẩu (không nói rõ cái nào sai) | P1 | ✅ API 09/12 · 🔧 đã sửa, xem lại giao diện | Lỗi cũ: câu báo lỗi thiếu dấu (xem bảng Lỗi phát hiện ở cuối)
+| AUTH-05 | Sai mật khẩu | Đăng nhập `an.nguyen` với mật khẩu sai | Báo sai email hoặc mật khẩu (không nói rõ cái nào sai) | P1 | ✅ API 09/12 · ✅ giao diện 10/12 (sau khi sửa) | Lần 1 ❌: câu báo lỗi thiếu dấu → đã sửa, xem lại đạt (bảng Lỗi phát hiện ở cuối)
 | AUTH-06 | Quay lại trang đang mở | Khi chưa đăng nhập, mở thẳng `/my-courses` → bị chuyển sang đăng nhập → đăng nhập | Quay lại đúng `/my-courses`, không về trang mặc định theo vai trò | P2 | |
 | AUTH-07 | Đăng xuất | Menu avatar → Đăng xuất | Về trạng thái khách; mở `/my-courses` thì bị yêu cầu đăng nhập | P1 | ✅ 09/12 |
 | AUTH-08 | Đổi mật khẩu | `hv-tc01` vào Thông tin tài khoản → đổi mật khẩu (nhập sai mật khẩu hiện tại trước, rồi đúng) | Sai mật khẩu hiện tại: báo lỗi. Đúng: đổi được; đăng nhập lại bằng mật khẩu mới | P1 | ✅ API + giao diện 09/12 |
@@ -86,13 +86,13 @@ Chia theo **phiên đăng nhập** để ít phải đổi tài khoản. Cửa s
 | ID | Chức năng | Các bước | Kết quả mong đợi | Ưu tiên | Kết quả |
 |---|---|---|---|---|---|
 | PUB-01 | Trang chủ | Mở `/` khi chưa đăng nhập | Hiện các mục khóa nổi bật / phổ biến / mới; ảnh bìa, giá, sao | P1 | ✅ 09/12 |
-| PUB-02 | Menu Khám phá | Rê chuột "Khám phá" → chọn một lĩnh vực | Chuyển sang danh sách khóa đã lọc lĩnh vực đó, URL có tham số lọc | P1 | ✅ cần test | 10 khóa là đúng: seed có 12 khóa, «Docker» là Nháp và «Bảo mật» Chờ duyệt nên không công khai. Còn phải kiểm tra phần lọc lĩnh vực
+| PUB-02 | Menu Khám phá | Rê chuột "Khám phá" → chọn một lĩnh vực | Chuyển sang danh sách khóa đã lọc lĩnh vực đó, URL có tham số lọc | P1 | ✅ 10/12 | 10 khóa là đúng: seed có 12 khóa, «Docker» là Nháp và «Bảo mật» Chờ duyệt nên không công khai; lọc lĩnh vực đạt
 | PUB-03 | Tìm kiếm | Tìm "java" ở trang Tất cả khóa học | Chỉ hiện khóa có "java" trong tên; không có kết quả thì hiện thông báo rỗng | P1 | ✅ API + giao diện 09/12 |
 | PUB-04 | Phân trang + URL | Sang trang 2, bấm F5, bấm Back | Giữ đúng trang sau F5; Back về trang trước | P2 | |
 | PUB-05 | Chi tiết khóa học | Mở «Lập trình Java từ cơ bản đến nâng cao» | Hiện mô tả, bạn sẽ học được gì, danh sách bài, giảng viên + bio, đánh giá | P1 | ✅ 09/12 |
 | PUB-06 | Học thử | Ở trang chi tiết, bấm bài có biểu tượng học thử | Xem được video không cần đăng nhập | P1 | ✅ API + giao diện 09/12 |
-| PUB-07 | Bài không cho học thử | Mở thẳng URL một bài không học thử khi chưa đăng nhập | Yêu cầu đăng nhập / không phát video | P1 | ✅ API 09/12 · 🔧 đã sửa, xem lại giao diện | Lỗi cũ: câu báo lỗi thiếu dấu (xem bảng Lỗi phát hiện ở cuối)
-| PUB-08 | Khóa nháp bị ẩn | Mở URL của khóa nháp «TC – khóa thử nghiệm» bằng cửa sổ khách | Trang 404 | P1 | ✅ API 09/12 · ✅ xem giao diện | Khách mở /courses/4 (khóa nháp) → API trả 404. Lần trước bị đẩy sang đăng nhập có lẽ do mở link /instructor/... (trang chỉ cho giảng viên)
+| PUB-07 | Bài không cho học thử | Mở thẳng URL một bài không học thử khi chưa đăng nhập | Yêu cầu đăng nhập / không phát video | P1 | ✅ API 09/12 · ✅ giao diện 10/12 (sau khi sửa) | Lần 1 ❌: câu báo lỗi thiếu dấu → đã sửa, xem lại đạt (bảng Lỗi phát hiện ở cuối)
+| PUB-08 | Khóa nháp bị ẩn | Mở URL của khóa nháp «TC – khóa thử nghiệm» bằng cửa sổ khách | Trang 404 | P1 | ✅ API + giao diện 10/12 | Khách mở /courses/4 (khóa nháp) → API trả 404. Lần trước bị đẩy sang đăng nhập có lẽ do mở link /instructor/... (trang chỉ cho giảng viên)
 | PUB-09 | URL sai | Mở `/courses/abc` và `/khong-ton-tai` | Trang 404 thân thiện, có link về trang chủ | P2 | |
 
 ## 3. Đăng ký học và thanh toán (PAY)
@@ -228,8 +228,8 @@ Chia theo **phiên đăng nhập** để ít phải đổi tài khoản. Cửa s
 
 | Nhóm | Số test | P1 | Đạt | Lỗi | Bỏ qua |
 |---|---|---|---|---|---|
-| AUTH | 16 | 7 | 5 | 0 | 0 |
-| PUB | 9 | 7 | 4 | 0 | 0 |
+| AUTH | 16 | 7 | 7 | 0 | 0 |
+| PUB | 9 | 7 | 7 | 0 | 0 |
 | PAY | 6 | 4 | 4 | 0 | 0 |
 | LEARN | 10 | 5 | 5 | 0 | 0 |
 | EXAM | 9 | 5 | 5 | 0 | 0 |
@@ -239,12 +239,12 @@ Chia theo **phiên đăng nhập** để ít phải đổi tài khoản. Cửa s
 | ADM | 11 | 9 | 9 | 0 | 0 |
 | SEC | 7 | 5 | 5 | 0 | 0 |
 | UI | 6 | 3 | 3 | 0 | 0 |
-| **Tổng** | **107** | **63** | **58** | **0** | **0** |
+| **Tổng** | **107** | **63** | **63** | **0** | **0** |
 
-Cập nhật 10/12: 58/63 ca P1 đạt. 5 ca còn chờ xem lại giao diện: AUTH-02, AUTH-05, PUB-07 (lỗi thiếu dấu đã sửa), PUB-02 (phần lọc lĩnh vực), PUB-08 (trang 404 khi khách mở khóa nháp). Phần backend của 5 ca này đã đạt qua API. Ca P2 chưa chạy.
+Cập nhật 10/12: **63/63 ca P1 đạt.** Có 3 ca (AUTH-02, AUTH-05, PUB-07) lần đầu báo lỗi; lỗi đã được sửa và kiểm tra lại đạt. Ca P2 chưa chạy (không bắt buộc).
 
 **Lỗi phát hiện** (ghi mỗi lỗi một dòng: ID test, mô tả, mức độ, đã sửa chưa)
 
 | ID test | Mô tả lỗi | Mức độ | Trạng thái |
 |---|---|---|---|
-| AUTH-02, AUTH-05, PUB-07 | Câu báo lỗi từ backend viết không dấu (vd "Email hoac mat khau khong dung"); sửa 228 chuỗi trong 47 file | Nhẹ (giao diện) | Đã sửa 09/12, chờ xem lại |
+| AUTH-02, AUTH-05, PUB-07 | Câu báo lỗi từ backend viết không dấu (vd "Email hoac mat khau khong dung"); sửa 228 chuỗi trong 47 file | Nhẹ (giao diện) | Đã sửa 09/12, kiểm tra lại đạt 10/12 |
