@@ -75,6 +75,11 @@ Dữ liệu demo (tài khoản, khóa học, kịch bản trình diễn): xem `d
 ### 4.2. Kiểm thử thủ công trên trình duyệt
 - **Bộ test case đầy đủ** (từ 09/12/2026): `docs/TEST_CASES.md`, 107 test case chia 11 nhóm (63 test ưu tiên P1), có cột kết quả và bảng tổng hợp lỗi. Dùng làm phụ lục và số liệu cho chương kiểm thử.
 - **Kiểm thử API tự động** (09/12/2026, bản Docker + dữ liệu demo): `python demo/check_api.py`, **28/28 đạt**. Phủ phần quy tắc backend của 23 test case: đăng ký trùng email, thông báo lỗi đăng nhập không lộ email tồn tại, đổi mật khẩu thu hồi token cũ, khóa nháp/bị gỡ ẩn với khách, bài không học thử trả 401/403 và không lộ link video, khóa có phí không đăng ký thẳng (402), không mua lại khóa đã mua (409), khóa đề theo tiến độ, chưa đăng ký không đánh giá được, gửi duyệt khóa rỗng (409), gỡ khóa bắt buộc lý do, giảng viên không tự xuất bản lại khóa bị gỡ, khóa tài khoản chặn token đang dùng, phân quyền học viên/giảng viên/admin (401/403). Ghi chú cho báo cáo: một ca ban đầu báo lỗi do **chính ca test** đếm cứng số khóa trong khi script tự tạo thêm khóa thử; sửa điều kiện kiểm tra, không phải lỗi của hệ thống.
+- **Kiểm thử trên trình duyệt theo TEST_CASES** (09/12/2026, bản Docker + dữ liệu demo):
+  - **58/63 ca P1 đạt, 0 lỗi còn tồn tại.** 5 ca còn chờ xem lại giao diện; phần backend của 5 ca này đã đạt qua API.
+  - **Lỗi phát hiện và đã sửa:** câu báo lỗi của backend viết không dấu (AUTH-02, AUTH-05, PUB-07). Sửa 228 chuỗi trong 47 file.
+  - **Sự cố môi trường, không phải lỗi code:** lần mua đầu (PAY-02) treo ở "chờ xác nhận" vì chưa bật ngrok, nên IPN của VNPay không về được máy. Bật ngrok rồi mua lại thì đạt (đơn PAID mã 00); ca hủy (PAY-03) cho đơn FAILED mã 24.
+  - Đối chiếu trong CSDL: đơn thanh toán, khóa thử được duyệt và xuất bản, buổi live chuyển ENDED, lượt thi đã nộp, tài khoản bị khóa rồi mở lại.
 - Ngày 29/11/2026: 5 nhóm kịch bản (học và mở khóa bài thi, làm bài thi, xem lại bài, lớp trực tuyến, chức năng giảng viên), **đạt hết**. Chi tiết trong `NOTES.md` mục 1.10.
 
 ### 4.3. Thanh toán VNPay thật (sandbox), ngày 02/12/2026

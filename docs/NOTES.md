@@ -1237,6 +1237,10 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa đúng · ⏳ 
 - Bạn trả lời: H.264 nén liên khung hình: chỉ lưu trọn vẹn vài khung hình gốc, các khung còn lại chỉ ghi phần thay đổi.
 - Đáp án: đúng ✅. Thuật ngữ: khung gốc là **I-frame** (keyframe); các khung chỉ lưu chênh lệch là **P-frame** và **B-frame**. Với hình đứng yên, phần chênh lệch gần như bằng 0 nên mỗi P-frame chỉ tốn vài byte. Khi seed sinh video còn giảm thêm được: `-tune stillimage`, fps thấp (ví dụ 5 fps) và khoảng cách keyframe dài (`-g`). Lưu ý: keyframe thưa thì tua video kém chính xác hơn, vì trình phát phải nhảy đến keyframe gần nhất. Video quay người thật thay đổi liên tục ở từng điểm ảnh nên P-frame lớn.
 
+**231. Có nên giấu các lỗi tìm thấy khi test để chương kiểm thử trông "đẹp" hơn không?**
+- Bạn trả lời: không nên giấu, vì có lỗi làm cho chương trình trông thật hơn.
+- Đáp án: đúng hướng ✅, nhưng lý do chính chưa phải "trông thật". Mục đích của kiểm thử là **tìm ra lỗi**. Một bộ test 63/63 đạt ngay lần đầu dễ khiến hội đồng nghi bộ test quá dễ hoặc chỉ thử đường đi suôn sẻ. Ghi rõ vòng **phát hiện → tìm nguyên nhân → sửa → kiểm tra lại** chứng minh ba điều: bộ test có khả năng bắt lỗi thật; bạn biết phân biệt **lỗi code** (câu báo không dấu) với **sự cố môi trường** (chưa bật ngrok ở PAY-02); mỗi lỗi được sửa có kiểm chứng (gọi lại API, ghi trong bảng "Lỗi phát hiện"). Khi viết báo cáo nên nêu thêm **mức độ** (lỗi giao diện nhẹ, không ảnh hưởng dữ liệu hay bảo mật) và **cách sửa triệt để** (sửa cả 228 chuỗi chứ không chỉ 3 câu gặp phải). Một bảng lỗi trung thực cũng là bằng chứng quy trình làm việc nghiêm túc.
+
 ---
 
 ## 3. Hướng phát triển (ngoài phạm vi đồ án)
