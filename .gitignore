@@ -45,3 +45,6 @@ seed-videos/
 
 # Video demo sinh tự động
 demo/out/
+
+# Cau hoi on tap: chi luu tren may
+docs/QUIZ.md

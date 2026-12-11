@@ -1,6 +1,6 @@
 # Ghi chú cho báo cáo đồ án
 
-File này chỉ ghi **những thứ phải đưa vào báo cáo**: ghi nguồn, giấy phép, tài liệu tham khảo, bằng chứng kiểm thử, ảnh chụp cần có. Ghi chú kỹ thuật, câu hỏi ôn tập, hướng phát triển và các đánh đổi thiết kế thì nằm trong `docs/NOTES.md`.
+File này chỉ ghi **những thứ phải đưa vào báo cáo**: ghi nguồn, giấy phép, tài liệu tham khảo, bằng chứng kiểm thử, ảnh chụp cần có. Ghi chú kỹ thuật, hướng phát triển và các đánh đổi thiết kế thì nằm trong `docs/NOTES.md`.
 
 > **Cách dùng:** mỗi khi thêm thư viện, dịch vụ bên ngoài, hoặc làm xong một đợt kiểm thử quan trọng, ghi thêm một dòng vào đây. Khi viết báo cáo, mục 1 và 2 đưa vào phần **Tài liệu tham khảo / Lời cảm ơn**, mục 3 đưa vào **Chương kiểm thử**.
 
@@ -99,4 +99,4 @@ Dữ liệu demo (tài khoản, khóa học, kịch bản trình diễn): xem `d
 ## 6. Các mục lấy từ NOTES.md
 - **Đánh đổi thiết kế:** `NOTES.md` mục 4, đưa vào chương Thiết kế hoặc Thảo luận.
 - **Hướng phát triển:** `NOTES.md` mục 3, đưa vào chương Kết luận.
-- **Câu hỏi ôn tập** (dùng để tập trả lời phản biện): `NOTES.md` mục 2.
+- **Câu hỏi ôn tập** (dùng để tập trả lời phản biện): `docs/QUIZ.md` (chỉ lưu trên máy).
