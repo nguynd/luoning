@@ -10,7 +10,7 @@ Yêu cầu: Docker Desktop đang chạy, Python 3, ffmpeg (`winget install Gyan.
 ```powershell
 docker compose --profile ngrok down -v   # xóa CSDL Docker cũ (nếu có); --profile ngrok để tắt cả ngrok
 Remove-Item -Recurse -Force uploads-docker -ErrorAction SilentlyContinue
-docker compose up -d --build         # thêm --profile ngrok nếu cần demo thanh toán VNPay
+docker compose up -d --build         # ngrok tự bật nếu .env có COMPOSE_PROFILES=ngrok (cần cho VNPay)
 python demo/seed.py                  # khoảng 1 phút (lần đầu thêm ~5 phút sinh video)
 ```
 
@@ -108,7 +108,7 @@ Chuẩn bị: một cửa sổ trình duyệt thường và một **cửa sổ �
 | Hiện tượng | Nguyên nhân và cách xử lý |
 |---|---|
 | Không đăng nhập được tài khoản demo | Đang mở bản dev (`localhost:5173`, CSDL khác) hoặc trình duyệt tự điền mật khẩu cũ. Dùng http://localhost |
-| VNPay báo lỗi hoặc không quay về | Chưa chạy ngrok: `docker compose --profile ngrok up -d`. Kiểm tra http://127.0.0.1:4040 |
+| VNPay báo lỗi, hoặc kẹt ở "Chưa nhận được xác nhận" | Chưa chạy ngrok. Thêm `COMPOSE_PROFILES=ngrok` vào `.env` rồi chạy `docker compose up -d`, kiểm tra http://127.0.0.1:4040. Sau đó **mua lại** vì VNPay không gửi lại IPN cho đơn cũ |
 | Không bật được camera khi live | Trình duyệt chỉ cho dùng camera trên `localhost` hoặc HTTPS. Truy cập bằng IP của máy khác sẽ bị chặn |
 | Buổi live đã kết thúc / không còn | Seed đã lâu, buổi live quá giờ. Seed lại, hoặc tạo buổi mới trong tab Live |
 | `seed.py` báo "CSDL đã có dữ liệu demo" | Chạy lại các lệnh ở mục 1 (có `down -v`) |

@@ -71,11 +71,13 @@ Lệnh này tạo 3 giảng viên, 30 học viên, 12 khóa học kèm video, đ
 
 ### Bật thanh toán VNPay
 
-VNPay cần gọi về máy qua Internet để báo kết quả thanh toán (IPN), nên phải chạy kèm ngrok:
+VNPay cần gọi về máy qua Internet để báo kết quả thanh toán (IPN), nên phải chạy kèm ngrok. Cách tiện nhất là thêm dòng sau vào `.env`:
 
-```powershell
-docker compose --profile ngrok up -d
 ```
+COMPOSE_PROFILES=ngrok
+```
+
+Từ đó `docker compose up -d` tự bật ngrok, `docker compose down` tự tắt ngrok. Nếu không muốn sửa `.env`, mỗi lần chạy thêm `--profile ngrok`: `docker compose --profile ngrok up -d`.
 
 Trên trang quản trị VNPay sandbox, khai báo IPN URL là `https://<NGROK_DOMAIN>/api/payments/vnpay/ipn`. Có thể theo dõi request mà VNPay gửi về tại http://localhost:4040.
 
@@ -131,7 +133,7 @@ Chạy unit test: `./mvnw test`.
 |---|---|
 | `port is already allocated` ở cổng 80 | Thêm `WEB_PORT=8080` và `PUBLIC_URL=http://localhost:8080` vào `.env`, rồi mở http://localhost:8080 |
 | Trang báo `502 Bad Gateway` ngay sau khi khởi động | Backend chưa khởi động xong, chờ khoảng 20 giây |
-| Thanh toán xong nhưng kẹt ở "Đang chờ VNPay xác nhận..." rồi báo "Chưa nhận được xác nhận" | Chưa bật ngrok, nên IPN của VNPay không về được máy. Chạy `docker compose --profile ngrok up -d` |
+| Thanh toán xong nhưng kẹt ở "Đang chờ VNPay xác nhận..." rồi báo "Chưa nhận được xác nhận" | Chưa bật ngrok, nên IPN của VNPay không về được máy. Thêm `COMPOSE_PROFILES=ngrok` vào `.env`, chạy `docker compose up -d`, rồi **mua lại** (VNPay sandbox không gửi lại IPN cho đơn cũ; đơn cũ tự hết hạn sau 15 phút) |
 | `down` báo `Network luoning_default Resource is still in use` | Container ngrok vẫn đang chạy. Dùng `docker compose --profile ngrok down` |
 | Không bật được camera trong lớp trực tuyến | Trình duyệt chỉ cho bật camera trên `localhost` hoặc HTTPS. Hãy mở trang ngay trên máy chạy Docker |
 | `seed.py` báo CSDL đã có dữ liệu demo | Xóa sạch dữ liệu rồi seed lại (mục *Dừng và làm mới*) |
